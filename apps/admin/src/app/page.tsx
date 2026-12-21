@@ -25,7 +25,7 @@ export default function AdminHomePage() {
       <header className="border-b border-[#D9E1EC] bg-[#17345C] text-white">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-3">
-            <BrandLogo />
+            <BrandLogo variant="dark" />
             <span className="hidden text-sm font-semibold text-white/90 sm:inline">
               Admin &amp; Support Console
             </span>

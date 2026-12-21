@@ -79,31 +79,29 @@ export function Avatar({
 }
 
 /**
- * Displays the supplied RemoteHaya brand logo faithfully without altering
- * proportions or colours, with proper clear space.
+ * Displays the RemoteHaya brand logo cleanly at crisp vector resolution.
+ * Uses logo-light.svg on white/light surfaces and logo-dark.svg on dark navy surfaces.
  */
 export function BrandLogo({
-  src = '/brand/logo.jpeg',
+  variant = 'light',
+  src,
   alt = 'RemoteHaya — Borderless Opportunities',
   className,
 }: {
+  variant?: 'light' | 'dark';
   src?: string;
   alt?: string;
   className?: string;
 }) {
+  const resolvedSrc = src ?? (variant === 'dark' ? '/brand/logo-dark.svg' : '/brand/logo-light.svg');
   return (
-    <span
-      className={cn(
-        'inline-flex items-center overflow-hidden rounded-md bg-[#1456B8] px-1.5 py-1',
-        className,
-      )}
-    >
+    <span className={cn('inline-flex items-center', className)}>
       <img
-        src={src}
+        src={resolvedSrc}
         alt={alt}
-        width={132}
-        height={32}
-        className="h-8 w-auto object-contain"
+        width={155}
+        height={34}
+        className="h-9 w-auto object-contain"
       />
     </span>
   );

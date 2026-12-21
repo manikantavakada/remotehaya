@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 68" width="310" height="68" role="img" aria-label="RemoteHaya — Borderless Opportunities">
+  <!-- White-background / light navbar variant matching supplied mark -->
+  <circle cx="34" cy="34" r="28" fill="#1456B8"/>
+  <!-- Stylized R + forward borderless arrow mark -->
+  <path d="M22 18h14c7.2 0 12 4.2 12 10.6 0 4.6-2.5 8.1-6.7 9.6L49 50h-9.4l-6.3-10.2H29.5V50H22V18zm7.5 15.2h5.9c3.2 0 5.1-1.6 5.1-4.3 0-2.8-1.9-4.3-5.1-4.3h-5.9v8.6z" fill="#FFFFFF"/>
+  <path d="M40 31l7-7-7-7v4.2h-4.5v5.6H40V31z" fill="#F2C400"/>
+  <!-- Wordmark -->
+  <text x="76" y="40" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="33" font-weight="700" letter-spacing="-0.8" fill="#17345C">Remote<tspan fill="#1456B8">Haya</tspan></text>
+  <!-- Fixed spelling tagline -->
+  <text x="78" y="56" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500" letter-spacing="1.4" fill="#4A5C75">BORDERLESS OPPORTUNITIES</text>
+</svg>
