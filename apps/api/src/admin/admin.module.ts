@@ -46,6 +46,38 @@ const AssignSupportCaseSchema = z.object({
   assignedToId: z.string().uuid().nullable(),
 });
 
+const CreateCategorySchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  description: z.string().trim().max(300).optional(),
+});
+
+const UpdateReportStatusSchema = z.object({
+  status: z.enum(['OPEN', 'UNDER_REVIEW', 'RESOLVED', 'DISMISSED']),
+});
+
+const ReviewSubmissionSchema = z.object({
+  status: z.enum(['PASSED', 'NEEDS_IMPROVEMENT']),
+  reviewerNotes: z.string().trim().max(1000).optional(),
+});
+
+const EndEmploymentSchema = z.object({
+  status: z.enum(['ACTIVE', 'ENDED', 'CANCELLED']),
+  outcomeSummary: z.string().trim().max(1000).optional(),
+});
+
+const UpdateUserStatusSchema = z.object({
+  status: z.enum(['ACTIVE', 'SUSPENDED']),
+  reason: z.string().trim().min(3).max(500),
+});
+
+const CreateFeeRuleSchema = z.object({
+  version: z.string().trim().min(2).max(40),
+  rateBps: z.number().int().min(0).max(5000),
+  feeBase: z.string().trim().min(3).max(160),
+  triggerEvent: z.string().trim().min(3).max(160),
+  notes: z.string().trim().max(500).optional(),
+});
+
 export function canApproveFeeAdjustment(requestedById: string, approverId: string): boolean {
   return requestedById !== approverId;
 }
@@ -81,6 +113,7 @@ export class AdminController {
       totalInterviews,
       activeHires,
       openSupportCases,
+      openReports,
     ] = await this.prisma.$transaction([
       this.prisma.user.count(),
       this.prisma.professionalProfile.count({ where: { status: 'SUBMITTED' } }),
@@ -90,6 +123,7 @@ export class AdminController {
       this.prisma.interviewRequest.count(),
       this.prisma.employmentRecord.count({ where: { status: 'ACTIVE' } }),
       this.prisma.supportCase.count({ where: { status: { in: ['OPEN', 'IN_PROGRESS', 'WAITING_ON_USER'] } } }),
+      this.prisma.report.count({ where: { status: { in: ['OPEN', 'UNDER_REVIEW'] } } }),
     ]);
 
     return {
@@ -102,9 +136,11 @@ export class AdminController {
       totalInterviews,
       activeHires,
       openSupportCases,
+      openReports,
     };
   }
 
+  // ---- Professionals & Reviews ----
   @Roles('ADMIN')
   @Get('profiles')
   async listProfiles() {
@@ -121,10 +157,10 @@ export class AdminController {
         isPublic: true,
         updatedAt: true,
         primaryCategory: { select: { name: true } },
-        user: { select: { email: true } },
+        user: { select: { id: true, email: true, status: true } },
       },
       orderBy: { updatedAt: 'desc' },
-      take: 100,
+      take: 200,
     });
   }
 
@@ -153,6 +189,7 @@ export class AdminController {
         status: parsed.data.status,
         statusReason: parsed.data.reason ?? null,
         approvedAt: parsed.data.status === 'APPROVED' ? new Date() : profile.approvedAt,
+        isPublic: parsed.data.status === 'SUSPENDED' ? false : profile.isPublic,
       },
     });
 
@@ -167,6 +204,7 @@ export class AdminController {
     return updated;
   }
 
+  // ---- Employers & Verification ----
   @Roles('ADMIN')
   @Get('employers')
   async listEmployers() {
@@ -177,14 +215,16 @@ export class AdminController {
         website: true,
         registrationCountry: true,
         businessEmail: true,
+        representativeName: true,
         industry: true,
         status: true,
         statusReason: true,
         verifiedAt: true,
         createdAt: true,
+        user: { select: { id: true, status: true } },
       },
       orderBy: { createdAt: 'desc' },
-      take: 100,
+      take: 200,
     });
   }
 
@@ -227,6 +267,249 @@ export class AdminController {
     return updated;
   }
 
+  // ---- Categories & Taxonomy ----
+  @Roles('ADMIN')
+  @Get('categories')
+  async listCategories() {
+    return this.prisma.category.findMany({
+      include: { _count: { select: { profiles: true, roles: true } } },
+      orderBy: { sortOrder: 'asc' },
+    });
+  }
+
+  @Roles('ADMIN')
+  @UseGuards(CsrfGuard)
+  @Post('categories')
+  async createCategory(@CurrentUser() user: AuthenticatedUser, @Body() body: unknown) {
+    const parsed = CreateCategorySchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    const slug = parsed.data.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const created = await this.prisma.category.create({
+      data: { slug, name: parsed.data.name, description: parsed.data.description, sortOrder: 99, isActive: true },
+    });
+    await this.audit.record({
+      actorUserId: user.id,
+      action: 'ADMIN_CATEGORY_CREATED',
+      entityType: 'Category',
+      entityId: created.id,
+    });
+    return created;
+  }
+
+  @Roles('ADMIN')
+  @UseGuards(CsrfGuard)
+  @Patch('categories/:id/toggle')
+  async toggleCategory(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    const cat = await this.prisma.category.findUnique({ where: { id } });
+    if (!cat) throw new NotFoundException('Category not found');
+    const updated = await this.prisma.category.update({
+      where: { id },
+      data: { isActive: !cat.isActive },
+    });
+    await this.audit.record({
+      actorUserId: user.id,
+      action: updated.isActive ? 'ADMIN_CATEGORY_ENABLED' : 'ADMIN_CATEGORY_DISABLED',
+      entityType: 'Category',
+      entityId: id,
+    });
+    return updated;
+  }
+
+  // ---- Assessments ----
+  @Roles('ADMIN')
+  @Get('assessments')
+  async listAssessments() {
+    return this.prisma.assessmentSubmission.findMany({
+      include: {
+        assessment: { select: { title: true, version: true } },
+        profile: { select: { displayName: true, slug: true } },
+      },
+      orderBy: { updatedAt: 'desc' },
+      take: 100,
+    });
+  }
+
+  @Roles('ADMIN')
+  @UseGuards(CsrfGuard)
+  @Patch('assessments/:id/review')
+  async reviewSubmission(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    const parsed = ReviewSubmissionSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    const updated = await this.prisma.assessmentSubmission.update({
+      where: { id },
+      data: { status: parsed.data.status, reviewerNotes: parsed.data.reviewerNotes, reviewedAt: new Date() },
+    });
+    await this.audit.record({
+      actorUserId: user.id,
+      action: `ADMIN_ASSESSMENT_${parsed.data.status}`,
+      entityType: 'AssessmentSubmission',
+      entityId: id,
+      reason: parsed.data.reviewerNotes ?? null,
+    });
+    return updated;
+  }
+
+  // ---- Interviews ----
+  @Roles('ADMIN')
+  @Get('interviews')
+  async listInterviews() {
+    return this.prisma.interviewRequest.findMany({
+      include: {
+        employer: { select: { companyName: true } },
+        profile: { select: { displayName: true, slug: true } },
+      },
+      orderBy: { startsAtUtc: 'desc' },
+      take: 200,
+    });
+  }
+
+  // ---- Employment Records ----
+  @Roles('ADMIN')
+  @Get('employment')
+  async listEmployment() {
+    return this.prisma.employmentRecord.findMany({
+      include: {
+        employer: { select: { companyName: true } },
+        profile: { select: { displayName: true, slug: true } },
+      },
+      orderBy: { startedAt: 'desc' },
+      take: 200,
+    });
+  }
+
+  @Roles('ADMIN')
+  @UseGuards(CsrfGuard)
+  @Patch('employment/:id/status')
+  async updateEmploymentStatus(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    const parsed = EndEmploymentSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    const updated = await this.prisma.employmentRecord.update({
+      where: { id },
+      data: {
+        status: parsed.data.status,
+        outcomeSummary: parsed.data.outcomeSummary,
+        endedAt: parsed.data.status === 'ENDED' ? new Date() : null,
+      },
+    });
+    await this.audit.record({
+      actorUserId: user.id,
+      action: `ADMIN_EMPLOYMENT_${parsed.data.status}`,
+      entityType: 'EmploymentRecord',
+      entityId: id,
+    });
+    return updated;
+  }
+
+  // ---- Fee Rules & Ledger ----
+  @Roles('ADMIN')
+  @Get('fees')
+  async listFees() {
+    const [rules, ledger] = await this.prisma.$transaction([
+      this.prisma.feeRule.findMany({ orderBy: { createdAt: 'desc' } }),
+      this.prisma.feeLedgerEntry.findMany({
+        include: {
+          profile: { select: { displayName: true } },
+          requestedBy: { select: { email: true } },
+          approvedBy: { select: { email: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 100,
+      }),
+    ]);
+    return { paymentsEnabled: process.env.PAYMENTS_ENABLED === 'true', rules, ledger };
+  }
+
+  @Roles('ADMIN')
+  @UseGuards(CsrfGuard)
+  @Post('fees/rules')
+  async createFeeRule(@CurrentUser() user: AuthenticatedUser, @Body() body: unknown) {
+    const parsed = CreateFeeRuleSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    // Hard gate: always created inactive until legal & payment-provider sign-off.
+    const rule = await this.prisma.feeRule.create({
+      data: { ...parsed.data, isActive: false },
+    });
+    await this.audit.record({
+      actorUserId: user.id,
+      action: 'ADMIN_FEE_RULE_DRAFT_CREATED',
+      entityType: 'FeeRule',
+      entityId: rule.id,
+      reason: parsed.data.notes ?? null,
+    });
+    return rule;
+  }
+
+  @Roles('ADMIN')
+  @UseGuards(CsrfGuard)
+  @Post('fees/adjustments/:id/approve')
+  async approveFeeAdjustment(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    const entry = await this.prisma.feeLedgerEntry.findUnique({ where: { id } });
+    if (!entry) throw new NotFoundException('Fee ledger entry not found');
+    if (entry.approvedById) throw new BadRequestException('Entry is already approved');
+
+    if (!canApproveFeeAdjustment(entry.requestedById, user.id)) {
+      throw new ForbiddenException('Fee adjustments require a second admin approver');
+    }
+
+    const updated = await this.prisma.feeLedgerEntry.update({
+      where: { id: entry.id },
+      data: { approvedById: user.id },
+    });
+
+    await this.audit.record({
+      actorUserId: user.id,
+      action: 'ADMIN_FEE_ADJUSTMENT_APPROVED',
+      entityType: 'FeeLedgerEntry',
+      entityId: entry.id,
+      reason: entry.reason,
+    });
+
+    return updated;
+  }
+
+  // ---- Reports ----
+  @Roles('ADMIN')
+  @Get('reports')
+  async listReports() {
+    return this.prisma.report.findMany({
+      include: { filer: { select: { email: true, role: true } } },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+  }
+
+  @Roles('ADMIN')
+  @UseGuards(CsrfGuard)
+  @Patch('reports/:id/status')
+  async updateReportStatus(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    const parsed = UpdateReportStatusSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    const updated = await this.prisma.report.update({
+      where: { id },
+      data: { status: parsed.data.status },
+    });
+    await this.audit.record({
+      actorUserId: user.id,
+      action: `ADMIN_REPORT_${parsed.data.status}`,
+      entityType: 'Report',
+      entityId: id,
+    });
+    return updated;
+  }
+
+  // ---- Users & Permissions ----
   @Roles('ADMIN')
   @Get('staff')
   async listStaff() {
@@ -237,10 +520,56 @@ export class AdminController {
     });
   }
 
+  @Roles('ADMIN')
+  @Get('users')
+  async listAllUsers() {
+    return this.prisma.user.findMany({
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        status: true,
+        mfaEnabled: true,
+        lastLoginAt: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+    });
+  }
+
+  @Roles('ADMIN')
+  @UseGuards(CsrfGuard)
+  @Patch('users/:id/status')
+  async updateUserStatus(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    const parsed = UpdateUserStatusSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    if (id === user.id && parsed.data.status === 'SUSPENDED') {
+      throw new ForbiddenException('You cannot suspend your own account');
+    }
+    const updated = await this.prisma.user.update({
+      where: { id },
+      data: { status: parsed.data.status },
+      select: { id: true, email: true, role: true, status: true },
+    });
+    await this.audit.record({
+      actorUserId: user.id,
+      action: `ADMIN_USER_${parsed.data.status}`,
+      entityType: 'User',
+      entityId: id,
+      reason: parsed.data.reason,
+    });
+    return updated;
+  }
+
+  // ---- Support Cases ----
   @Roles('ADMIN', 'SUPPORT')
   @Get('support-cases')
   async listSupportCases(@CurrentUser() user: AuthenticatedUser) {
-    // Support staff can ONLY access assigned cases.
     const where = user.role === 'SUPPORT' ? { assignedToId: user.id } : {};
     return this.prisma.supportCase.findMany({
       where,
@@ -314,41 +643,14 @@ export class AdminController {
     return updated;
   }
 
-  @Roles('ADMIN')
-  @UseGuards(CsrfGuard)
-  @Post('fees/adjustments/:id/approve')
-  async approveFeeAdjustment(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
-    const entry = await this.prisma.feeLedgerEntry.findUnique({ where: { id } });
-    if (!entry) throw new NotFoundException('Fee ledger entry not found');
-    if (entry.approvedById) throw new BadRequestException('Entry is already approved');
-
-    if (!canApproveFeeAdjustment(entry.requestedById, user.id)) {
-      throw new ForbiddenException('Fee adjustments require a second admin approver');
-    }
-
-    const updated = await this.prisma.feeLedgerEntry.update({
-      where: { id: entry.id },
-      data: { approvedById: user.id },
-    });
-
-    await this.audit.record({
-      actorUserId: user.id,
-      action: 'ADMIN_FEE_ADJUSTMENT_APPROVED',
-      entityType: 'FeeLedgerEntry',
-      entityId: entry.id,
-      reason: entry.reason,
-    });
-
-    return updated;
-  }
-
+  // ---- Audit Log ----
   @Roles('ADMIN')
   @Get('audit')
   async listAuditLogs() {
     return this.prisma.auditLog.findMany({
       include: { actor: { select: { email: true, role: true } } },
       orderBy: { createdAt: 'desc' },
-      take: 200,
+      take: 250,
     });
   }
 }
