@@ -132,6 +132,13 @@ export default function ProDashboardPage() {
   // Support
   const [caseSubject, setCaseSubject] = React.useState('');
   const [caseDesc, setCaseDesc] = React.useState('');
+  const [membership, setMembership] = React.useState<{
+    paymentsEnabled: boolean;
+    latestTerms: { id: string; version: string; title: string; isDraft: boolean } | null;
+    acceptances: Array<{ id: string; acceptedAt: string; termsVersion: { version: string; title: string; isDraft: boolean } }>;
+    activeFeeRule: { version: string; rateBps: number } | null;
+    statements: Array<{ id: string; periodStart: string; basisMinor: number; feeMinor: number; netMinor: number; currency: string }>;
+  } | null>(null);
 
   function notify(msg: string) {
     setToast(msg);
@@ -145,9 +152,10 @@ export default function ProDashboardPage() {
       const user = (await meRes.json()) as { email: string };
       setEmail(user.email);
 
-      const [pRes, cRes] = await Promise.all([
+      const [pRes, cRes, mRes] = await Promise.all([
         fetch(`${API_URL}/api/v1/pro/profile`, { credentials: 'include' }),
         fetch(`${API_URL}/api/v1/support/cases`, { credentials: 'include' }),
+        fetch(`${API_URL}/api/v1/pro/membership`, { credentials: 'include' }),
       ]);
       if (pRes.ok) {
         const p = (await pRes.json()) as ProProfileResponse;
@@ -164,6 +172,7 @@ export default function ProDashboardPage() {
         setWorkingHours(p.availability?.workingHours ?? '09:00–17:00');
       }
       if (cRes.ok) setCases((await cRes.json()) as SupportCaseRow[]);
+      if (mRes.ok) setMembership(await mRes.json());
     } finally {
       setLoading(false);
     }
@@ -640,18 +649,59 @@ export default function ProDashboardPage() {
                     <div className="flex items-start gap-3 rounded-xl border border-[#FDE68A] bg-[#FEF9C3] p-4 text-sm text-[#854D0E]">
                       <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" />
                       <div>
-                        <p className="font-semibold">Fee Status: Not yet active (`PAYMENTS_ENABLED=false`)</p>
-                        <p className="mt-0.5 text-xs">No fee collection or payroll is active. RemoteHaya is not your legal employer.</p>
+                        <p className="font-semibold">
+                          Fee Status: {membership?.activeFeeRule ? `${(membership.activeFeeRule.rateBps / 100).toFixed(2)}% active` : 'Not yet active'} (Online payments off)
+                        </p>
+                        <p className="mt-0.5 text-xs">
+                          Companies pay nothing to use the platform. Professionals pay the proposed ongoing 5% membership &amp; services fee only after legal and payment-provider sign-off. For now, only terms acceptance and fee tracking are recorded.
+                        </p>
                       </div>
                     </div>
                     <div className="rounded-xl border border-[#D9E1EC] p-4 text-sm">
-                      <p className="font-bold">Illustrative Example (Not Active)</p>
+                      <p className="font-bold">Illustrative Monthly Example (Not Active)</p>
                       <div className="mt-2 grid grid-cols-3 gap-2 text-xs">
-                        <div className="rounded bg-[#F5F7FA] p-2"><p className="text-[#5D6F87]">Agreed</p><p className="font-bold">$1,000</p></div>
-                        <div className="rounded bg-[#F5F7FA] p-2"><p className="text-[#5D6F87]">Illustrative 5%</p><p className="font-bold">$50</p></div>
-                        <div className="rounded bg-[#F5F7FA] p-2"><p className="text-[#5D6F87]">Illustrative Net</p><p className="font-bold">$950</p></div>
+                        <div className="rounded bg-[#F5F7FA] p-2.5"><p className="text-[#5D6F87]">Agreed salary</p><p className="mt-0.5 font-bold">$1,000</p></div>
+                        <div className="rounded bg-[#F5F7FA] p-2.5"><p className="text-[#5D6F87]">RemoteHaya fee (5%)</p><p className="mt-0.5 font-bold">$50</p></div>
+                        <div className="rounded bg-[#F5F7FA] p-2.5"><p className="text-[#5D6F87]">Professional receives</p><p className="mt-0.5 font-bold">$950</p></div>
                       </div>
                     </div>
+                    {membership?.latestTerms ? (
+                      <div className="space-y-3 rounded-xl border border-[#D9E1EC] p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <p className="text-sm font-bold">{membership.latestTerms.title}</p>
+                            <p className="text-xs text-[#5D6F87]">Version: {membership.latestTerms.version}</p>
+                          </div>
+                          {membership.acceptances.some((a) => a.termsVersion.version === membership.latestTerms?.version) ? (
+                            <Badge variant="success"><CheckCircle2 className="h-3.5 w-3.5" /> Accepted</Badge>
+                          ) : (
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              onClick={() =>
+                                apiCall(
+                                  '/api/v1/pro/membership/accept-terms',
+                                  'POST',
+                                  { termsVersionId: membership.latestTerms?.id },
+                                  'Terms acceptance recorded (no online payment charged).',
+                                )
+                              }
+                            >
+                              Acknowledge Terms
+                            </Button>
+                          )}
+                        </div>
+                        {membership.acceptances.length > 0 ? (
+                          <div className="border-t border-[#EDF1F6] pt-2 text-xs text-[#4A5C75]">
+                            {membership.acceptances.map((a) => (
+                              <p key={a.id}>
+                                Accepted <strong>{a.termsVersion.version}</strong> on {new Date(a.acceptedAt).toLocaleString()}
+                              </p>
+                            ))}
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : null}
                   </Card>
                 ) : null}
 

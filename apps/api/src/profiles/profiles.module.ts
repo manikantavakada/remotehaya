@@ -349,6 +349,65 @@ export class ProfilesController {
     await this.prisma.language.deleteMany({ where: { id, profileId } });
     return { deleted: true };
   }
+
+  // ---- Membership Terms Acceptance & Pilot Fee Tracking (No Online Payments) ----
+  @Get('membership')
+  async getMembership(@CurrentUser() user: AuthenticatedUser) {
+    const profileId = await this.getProfileIdOrThrow(user.id);
+    const [latestTerms, acceptances, activeRule, statements] = await this.prisma.$transaction([
+      this.prisma.membershipTermsVersion.findFirst({ orderBy: { createdAt: 'desc' } }),
+      this.prisma.termsAcceptance.findMany({
+        where: { userId: user.id },
+        include: { termsVersion: { select: { version: true, title: true, isDraft: true } } },
+        orderBy: { acceptedAt: 'desc' },
+      }),
+      this.prisma.feeRule.findFirst({ where: { isActive: true }, orderBy: { createdAt: 'desc' } }),
+      this.prisma.statement.findMany({
+        where: { profileId },
+        orderBy: { periodStart: 'desc' },
+        take: 24,
+      }),
+    ]);
+
+    return {
+      paymentsEnabled: process.env.PAYMENTS_ENABLED === 'true',
+      latestTerms,
+      acceptances,
+      activeFeeRule: activeRule,
+      statements,
+    };
+  }
+
+  @UseGuards(CsrfGuard)
+  @Post('membership/accept-terms')
+  async acceptTerms(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() body: { termsVersionId?: string },
+  ) {
+    const termsId = body?.termsVersionId;
+    if (!termsId) throw new BadRequestException('termsVersionId is required');
+    const version = await this.prisma.membershipTermsVersion.findUnique({ where: { id: termsId } });
+    if (!version) throw new NotFoundException('Terms version not found');
+
+    const acceptance = await this.prisma.termsAcceptance.upsert({
+      where: { userId_termsVersionId: { userId: user.id, termsVersionId: version.id } },
+      update: {},
+      create: {
+        userId: user.id,
+        termsVersionId: version.id,
+      },
+    });
+
+    await this.audit.record({
+      actorUserId: user.id,
+      action: 'MEMBERSHIP_TERMS_ACCEPTED',
+      entityType: 'TermsAcceptance',
+      entityId: acceptance.id,
+      metadata: { version: version.version, isDraft: version.isDraft },
+    });
+
+    return acceptance;
+  }
 }
 
 @Module({ controllers: [ProfilesController] })
