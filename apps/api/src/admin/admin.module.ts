@@ -165,6 +165,51 @@ export class AdminController {
   }
 
   @Roles('ADMIN')
+  @Get('profiles/:id')
+  async getProfileDetail(@Param('id') id: string) {
+    const profile = await this.prisma.professionalProfile.findUnique({
+      where: { id },
+      include: {
+        user: { select: { id: true, email: true, status: true, emailVerifiedAt: true, lastLoginAt: true } },
+        primaryCategory: { select: { name: true, slug: true } },
+        availability: true,
+        roles: { include: { role: { select: { name: true } } } },
+        skills: { include: { skill: { select: { name: true } } } },
+        languages: true,
+        experiences: { orderBy: { startDate: 'desc' } },
+        portfolioItems: { orderBy: { createdAt: 'desc' } },
+        credentials: { orderBy: { createdAt: 'desc' } },
+        employmentRecords: { include: { employer: { select: { companyName: true } } }, orderBy: { startedAt: 'desc' } },
+        _count: { select: { interviewRequests: true, shortlistItems: true } },
+      },
+    });
+    if (!profile) throw new NotFoundException('Profile not found');
+    return profile;
+  }
+
+  @Roles('ADMIN')
+  @UseGuards(CsrfGuard)
+  @Patch('credentials/:id/verify')
+  async toggleCredentialVerification(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() body: { verificationStatus?: 'VERIFIED' | 'SELF_DECLARED' },
+  ) {
+    const status = body?.verificationStatus === 'VERIFIED' ? 'VERIFIED' : 'SELF_DECLARED';
+    const updated = await this.prisma.credential.update({
+      where: { id },
+      data: { verificationStatus: status },
+    });
+    await this.audit.record({
+      actorUserId: user.id,
+      action: `ADMIN_CREDENTIAL_${status}`,
+      entityType: 'Credential',
+      entityId: id,
+    });
+    return updated;
+  }
+
+  @Roles('ADMIN')
   @UseGuards(CsrfGuard)
   @Patch('profiles/:id/review')
   async reviewProfile(
@@ -226,6 +271,30 @@ export class AdminController {
       orderBy: { createdAt: 'desc' },
       take: 200,
     });
+  }
+
+  @Roles('ADMIN')
+  @Get('employers/:id')
+  async getEmployerDetail(@Param('id') id: string) {
+    const employer = await this.prisma.employerAccount.findUnique({
+      where: { id },
+      include: {
+        user: { select: { id: true, email: true, status: true, emailVerifiedAt: true, lastLoginAt: true } },
+        verificationDocuments: { orderBy: { uploadedAt: 'desc' } },
+        shortlists: { include: { _count: { select: { items: true } } } },
+        interviewRequests: {
+          include: { profile: { select: { displayName: true } } },
+          orderBy: { startsAtUtc: 'desc' },
+          take: 20,
+        },
+        employmentRecords: {
+          include: { profile: { select: { displayName: true } } },
+          orderBy: { startedAt: 'desc' },
+        },
+      },
+    });
+    if (!employer) throw new NotFoundException('Employer not found');
+    return employer;
   }
 
   @Roles('ADMIN')

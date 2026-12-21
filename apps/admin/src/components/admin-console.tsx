@@ -23,6 +23,9 @@ import {
   AlertCircle,
   Search,
   Plus,
+  Eye,
+  X,
+  ExternalLink,
 } from 'lucide-react';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
@@ -92,6 +95,29 @@ export function AdminConsole() {
   const [reasonDraft, setReasonDraft] = React.useState<Record<string, string>>({});
   const [newCategoryName, setNewCategoryName] = React.useState('');
   const [feeForm, setFeeForm] = React.useState({ version: '', rateBps: 500, feeBase: 'Qualifying monthly earnings (TBD)', triggerEvent: 'After legal sign-off (TBD)' });
+  const [selectedProfile, setSelectedProfile] = React.useState<any | null>(null);
+  const [selectedEmployer, setSelectedEmployer] = React.useState<any | null>(null);
+
+  async function openProfileDetail(id: string) {
+    const res = await fetch(`${API_URL}/api/v1/admin/profiles/${id}`, { credentials: 'include' });
+    if (res.ok) setSelectedProfile(await res.json());
+  }
+
+  async function openEmployerDetail(id: string) {
+    const res = await fetch(`${API_URL}/api/v1/admin/employers/${id}`, { credentials: 'include' });
+    if (res.ok) setSelectedEmployer(await res.json());
+  }
+
+  async function toggleCredential(credId: string, current: string, profileId: string) {
+    const next = current === 'VERIFIED' ? 'SELF_DECLARED' : 'VERIFIED';
+    const ok = await adminMutate(
+      `/api/v1/admin/credentials/${credId}/verify`,
+      'PATCH',
+      { verificationStatus: next },
+      `Credential marked ${next}.`,
+    );
+    if (ok) void openProfileDetail(profileId);
+  }
 
   function notify(msg: string) {
     setToast(msg);
@@ -372,10 +398,22 @@ export function AdminConsole() {
                         <Badge variant={p.status === 'APPROVED' ? 'success' : p.status === 'SUSPENDED' ? 'danger' : 'blue'}>{p.status}</Badge>
                       </div>
                       <div className="flex flex-wrap gap-2">
+                        <Button variant="secondary" size="sm" onClick={() => openProfileDetail(p.id)}>
+                          <Eye className="h-3.5 w-3.5" /> View Full Details
+                        </Button>
                         <Input placeholder="Reason (required for changes/decline/suspend)" value={reasonDraft[p.id] ?? ''} onChange={(e) => setReasonDraft({ ...reasonDraft, [p.id]: e.target.value })} className="h-9 max-w-sm text-xs" />
-                        <Button variant="primary" size="sm" onClick={() => adminMutate(`/api/v1/admin/profiles/${p.id}/review`, 'PATCH', { status: 'APPROVED', reason: reasonDraft[p.id] }, 'Profile approved.')}><CheckCircle2 className="h-3.5 w-3.5" /> Approve</Button>
-                        <Button variant="secondary" size="sm" onClick={() => adminMutate(`/api/v1/admin/profiles/${p.id}/review`, 'PATCH', { status: 'CHANGES_REQUESTED', reason: reasonDraft[p.id] }, 'Changes requested.')}>Request Changes</Button>
-                        <Button variant="danger" size="sm" onClick={() => adminMutate(`/api/v1/admin/profiles/${p.id}/review`, 'PATCH', { status: 'SUSPENDED', reason: reasonDraft[p.id] }, 'Profile suspended.')}>Suspend</Button>
+                        {(p.status === 'SUBMITTED' || p.status === 'SUSPENDED') ? (
+                          <Button variant="primary" size="sm" onClick={() => adminMutate(`/api/v1/admin/profiles/${p.id}/review`, 'PATCH', { status: 'APPROVED', reason: reasonDraft[p.id] }, 'Profile approved.')}><CheckCircle2 className="h-3.5 w-3.5" /> Approve</Button>
+                        ) : null}
+                        {(p.status === 'SUBMITTED' || p.status === 'APPROVED') ? (
+                          <Button variant="secondary" size="sm" onClick={() => adminMutate(`/api/v1/admin/profiles/${p.id}/review`, 'PATCH', { status: 'CHANGES_REQUESTED', reason: reasonDraft[p.id] }, 'Changes requested.')}>Request Changes</Button>
+                        ) : null}
+                        {p.status === 'APPROVED' ? (
+                          <Button variant="danger" size="sm" onClick={() => adminMutate(`/api/v1/admin/profiles/${p.id}/review`, 'PATCH', { status: 'SUSPENDED', reason: reasonDraft[p.id] }, 'Profile suspended.')}>Suspend</Button>
+                        ) : null}
+                        {p.status === 'DRAFT' ? (
+                          <Badge variant="neutral">Awaiting member submission</Badge>
+                        ) : null}
                       </div>
                     </div>
                   ))}
@@ -395,9 +433,19 @@ export function AdminConsole() {
                         <Badge variant={emp.status === 'VERIFIED' ? 'success' : emp.status === 'PENDING' ? 'accent' : 'danger'}>{emp.status}</Badge>
                       </div>
                       <div className="flex flex-wrap gap-2">
+                        <Button variant="secondary" size="sm" onClick={() => openEmployerDetail(emp.id)}>
+                          <Eye className="h-3.5 w-3.5" /> View Full Details
+                        </Button>
                         <Input placeholder="Reason (required for reject/restrict)" value={reasonDraft[emp.id] ?? ''} onChange={(e) => setReasonDraft({ ...reasonDraft, [emp.id]: e.target.value })} className="h-9 max-w-sm text-xs" />
-                        <Button variant="primary" size="sm" onClick={() => adminMutate(`/api/v1/admin/employers/${emp.id}/verify`, 'PATCH', { status: 'VERIFIED', reason: reasonDraft[emp.id] }, 'Employer verified.')}>Verify</Button>
-                        <Button variant="danger" size="sm" onClick={() => adminMutate(`/api/v1/admin/employers/${emp.id}/verify`, 'PATCH', { status: 'RESTRICTED', reason: reasonDraft[emp.id] }, 'Employer restricted.')}><AlertCircle className="h-3.5 w-3.5" /> Restrict</Button>
+                        {(emp.status === 'PENDING' || emp.status === 'RESTRICTED') ? (
+                          <Button variant="primary" size="sm" onClick={() => adminMutate(`/api/v1/admin/employers/${emp.id}/verify`, 'PATCH', { status: 'VERIFIED', reason: reasonDraft[emp.id] }, 'Employer verified.')}>Verify</Button>
+                        ) : null}
+                        {emp.status === 'PENDING' ? (
+                          <Button variant="danger" size="sm" onClick={() => adminMutate(`/api/v1/admin/employers/${emp.id}/verify`, 'PATCH', { status: 'REJECTED', reason: reasonDraft[emp.id] }, 'Employer rejected.')}>Reject</Button>
+                        ) : null}
+                        {emp.status === 'VERIFIED' ? (
+                          <Button variant="danger" size="sm" onClick={() => adminMutate(`/api/v1/admin/employers/${emp.id}/verify`, 'PATCH', { status: 'RESTRICTED', reason: reasonDraft[emp.id] }, 'Employer restricted.')}><AlertCircle className="h-3.5 w-3.5" /> Restrict</Button>
+                        ) : null}
                       </div>
                     </div>
                   ))}
@@ -579,6 +627,130 @@ export function AdminConsole() {
           </AnimatePresence>
         </main>
       </div>
+
+      {/* Professional Full Detail Modal */}
+      {selectedProfile ? (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-[#17345C]/50 p-4 backdrop-blur-sm">
+          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between border-b border-[#EDF1F6] pb-4">
+              <div>
+                <h2 className="text-xl font-bold">{selectedProfile.displayName}</h2>
+                <p className="text-sm text-[#1456B8]">{selectedProfile.headline ?? 'No headline'}</p>
+                <p className="mt-1 text-xs text-[#5D6F87]">
+                  {selectedProfile.user?.email} · {selectedProfile.country} · {selectedProfile.timezone} · {selectedProfile.status} · {selectedProfile.isPublic ? 'Public' : 'Private'}
+                </p>
+              </div>
+              <button type="button" onClick={() => setSelectedProfile(null)} aria-label="Close">
+                <X className="h-5 w-5 text-[#5D6F87]" />
+              </button>
+            </div>
+            <div className="mt-5 space-y-5 text-sm">
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#5D6F87]">Summary</h3>
+                <p className="mt-1 text-[#4A5C75]">{selectedProfile.summary ?? 'No summary provided.'}</p>
+              </div>
+              <div className="grid grid-cols-2 gap-3 rounded-xl bg-[#F5F7FA] p-4 text-xs sm:grid-cols-4">
+                <div><span className="text-[#5D6F87]">Experience</span><p className="font-bold">{selectedProfile.yearsExperience ?? '—'} yrs</p></div>
+                <div><span className="text-[#5D6F87]">Availability</span><p className="font-bold">{selectedProfile.availability?.status ?? '—'}</p></div>
+                <div><span className="text-[#5D6F87]">Compensation</span><p className="font-bold">{selectedProfile.compAmountMinor ? `${selectedProfile.compCurrency} ${(selectedProfile.compAmountMinor / 100).toFixed(0)}/${selectedProfile.compPeriod}` : 'Not set'}</p></div>
+                <div><span className="text-[#5D6F87]">Interviews / Saved</span><p className="font-bold">{selectedProfile._count?.interviewRequests ?? 0} / {selectedProfile._count?.shortlistItems ?? 0}</p></div>
+              </div>
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#5D6F87]">Skills</h3>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {(selectedProfile.skills ?? []).map((s: any) => <Badge key={s.id} variant="blue">{s.skill.name}</Badge>)}
+                </div>
+              </div>
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#5D6F87]">Work Experience ({selectedProfile.experiences?.length ?? 0})</h3>
+                <div className="mt-2 space-y-2">
+                  {(selectedProfile.experiences ?? []).map((ex: any) => (
+                    <div key={ex.id} className="rounded-lg border border-[#EDF1F6] p-3 text-xs">
+                      <p className="font-bold">{ex.title} · {ex.company}</p>
+                      <p className="text-[#5D6F87]">{ex.startDate?.slice(0, 10)} — {ex.isCurrent ? 'Present' : ex.endDate?.slice(0, 10)}</p>
+                      {ex.description ? <p className="mt-1 text-[#4A5C75]">{ex.description}</p> : null}
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#5D6F87]">Portfolio &amp; Resume Links ({selectedProfile.portfolioItems?.length ?? 0})</h3>
+                <div className="mt-2 space-y-1.5">
+                  {(selectedProfile.portfolioItems ?? []).map((pt: any) => (
+                    <a key={pt.id} href={pt.url} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 text-xs font-semibold text-[#1456B8] hover:underline">
+                      {pt.title} <ExternalLink className="h-3 w-3" />
+                    </a>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#5D6F87]">Education &amp; Certifications ({selectedProfile.credentials?.length ?? 0})</h3>
+                <div className="mt-2 space-y-2">
+                  {(selectedProfile.credentials ?? []).map((c: any) => (
+                    <div key={c.id} className="flex items-center justify-between rounded-lg border border-[#EDF1F6] p-3 text-xs">
+                      <div>
+                        <p className="font-bold">{c.title}</p>
+                        <p className="text-[#5D6F87]">{c.type} · {c.issuer}{c.issuedYear ? ` · ${c.issuedYear}` : ''}</p>
+                      </div>
+                      <Button variant={c.verificationStatus === 'VERIFIED' ? 'secondary' : 'primary'} size="sm" onClick={() => toggleCredential(c.id, c.verificationStatus, selectedProfile.id)}>
+                        {c.verificationStatus === 'VERIFIED' ? 'Verified (Undo)' : 'Mark Verified'}
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Employer Full Detail Modal */}
+      {selectedEmployer ? (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-[#17345C]/50 p-4 backdrop-blur-sm">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between border-b border-[#EDF1F6] pb-4">
+              <div>
+                <h2 className="text-xl font-bold">{selectedEmployer.companyName}</h2>
+                <a href={selectedEmployer.website} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-[#1456B8] hover:underline">
+                  {selectedEmployer.website} <ExternalLink className="h-3 w-3" />
+                </a>
+              </div>
+              <button type="button" onClick={() => setSelectedEmployer(null)} aria-label="Close">
+                <X className="h-5 w-5 text-[#5D6F87]" />
+              </button>
+            </div>
+            <div className="mt-5 space-y-4 text-sm">
+              <div className="grid grid-cols-2 gap-3 rounded-xl bg-[#F5F7FA] p-4 text-xs">
+                <div><span className="text-[#5D6F87]">Status</span><p className="font-bold">{selectedEmployer.status}</p></div>
+                <div><span className="text-[#5D6F87]">Country</span><p className="font-bold">{selectedEmployer.registrationCountry}</p></div>
+                <div><span className="text-[#5D6F87]">Business Email</span><p className="font-bold">{selectedEmployer.businessEmail}</p></div>
+                <div><span className="text-[#5D6F87]">Industry</span><p className="font-bold">{selectedEmployer.industry}</p></div>
+                <div><span className="text-[#5D6F87]">Representative</span><p className="font-bold">{selectedEmployer.representativeName}</p></div>
+                <div><span className="text-[#5D6F87]">Role</span><p className="font-bold">{selectedEmployer.representativeRole}</p></div>
+              </div>
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#5D6F87]">Company Description</h3>
+                <p className="mt-1 text-xs leading-relaxed text-[#4A5C75]">{selectedEmployer.description}</p>
+              </div>
+              <div className="grid grid-cols-3 gap-3 text-center text-xs">
+                <div className="rounded-lg border border-[#EDF1F6] p-3"><p className="text-lg font-bold">{selectedEmployer.shortlists?.length ?? 0}</p><p className="text-[#5D6F87]">Shortlists</p></div>
+                <div className="rounded-lg border border-[#EDF1F6] p-3"><p className="text-lg font-bold">{selectedEmployer.interviewRequests?.length ?? 0}</p><p className="text-[#5D6F87]">Interviews</p></div>
+                <div className="rounded-lg border border-[#EDF1F6] p-3"><p className="text-lg font-bold">{selectedEmployer.employmentRecords?.length ?? 0}</p><p className="text-[#5D6F87]">Hires</p></div>
+              </div>
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#5D6F87]">Verification Documents ({selectedEmployer.verificationDocuments?.length ?? 0})</h3>
+                {selectedEmployer.verificationDocuments?.length ? (
+                  selectedEmployer.verificationDocuments.map((d: any) => (
+                    <div key={d.id} className="mt-2 rounded border border-[#EDF1F6] p-2 text-xs">{d.docType} · {d.scanStatus}</div>
+                  ))
+                ) : (
+                  <p className="mt-1 text-xs text-[#5D6F87]">No documents uploaded yet.</p>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
