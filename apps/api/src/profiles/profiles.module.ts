@@ -53,7 +53,21 @@ export class ProfilesController {
       where: { userId: user.id },
       include: {
         availability: true,
+        primaryCategory: { select: { slug: true, name: true } },
+        roles: { include: { role: { select: { slug: true, name: true } } } },
+        skills: { include: { skill: { select: { slug: true, name: true } } } },
+        credentials: { orderBy: { createdAt: 'desc' } },
+        languages: true,
         revisions: { where: { status: 'PENDING_REVIEW' }, orderBy: { createdAt: 'desc' }, take: 5 },
+        employmentRecords: {
+          include: { employer: { select: { companyName: true } } },
+          orderBy: { startedAt: 'desc' },
+        },
+        interviewRequests: {
+          include: { employer: { select: { companyName: true, industry: true } } },
+          orderBy: { startsAtUtc: 'desc' },
+          take: 20,
+        },
       },
     });
     if (!profile) throw new NotFoundException('Profile not found');
@@ -69,7 +83,6 @@ export class ProfilesController {
     const profile = await this.prisma.professionalProfile.findUnique({ where: { userId: user.id } });
     if (!profile) throw new NotFoundException('Profile not found');
 
-    // Material edits to an APPROVED profile create a pending revision while keeping the approved version live.
     if (profile.status === 'APPROVED') {
       const revision = await this.prisma.profileRevision.create({
         data: {

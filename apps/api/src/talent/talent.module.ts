@@ -5,6 +5,7 @@ import { TalentSearchQuerySchema } from '@remotehaya/shared';
 import { PrismaService } from '../prisma/prisma.service';
 
 export const PUBLIC_PROFILE_SELECT = {
+  id: true,
   slug: true,
   displayName: true,
   headline: true,

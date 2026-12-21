@@ -10,6 +10,7 @@ import { InterviewsModule } from './interviews/interviews.module';
 import { MailModule } from './mail/mail.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { ProfilesModule } from './profiles/profiles.module';
+import { SupportModule } from './support/support.module';
 import { TalentModule } from './talent/talent.module';
 
 @Module({
@@ -23,6 +24,7 @@ import { TalentModule } from './talent/talent.module';
     ProfilesModule,
     EmployersModule,
     InterviewsModule,
+    SupportModule,
     AdminModule,
   ],
   controllers: [HealthController],
