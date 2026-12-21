@@ -161,7 +161,10 @@ export class AuthService {
     };
   }
 
-  async signIn(input: SignInInput, meta: { ip?: string; ua?: string }) {
+  async signIn(
+    input: SignInInput & { portal?: 'public' | 'staff' },
+    meta: { ip?: string; ua?: string },
+  ) {
     const user = await this.prisma.user.findUnique({
       where: { email: input.email },
       include: {
@@ -177,6 +180,17 @@ export class AuthService {
     if (!valid) {
       throw new UnauthorizedException('Invalid email or password');
     }
+
+    // Strict portal isolation: return generic "Invalid email or password" so
+    // account existence/role is never leaked across public vs staff login URLs.
+    const isStaff = user.role === 'ADMIN' || user.role === 'SUPPORT';
+    if (input.portal === 'public' && isStaff) {
+      throw new UnauthorizedException('Invalid email or password');
+    }
+    if (input.portal === 'staff' && !isStaff) {
+      throw new UnauthorizedException('Invalid email or password');
+    }
+
     if (user.status !== 'ACTIVE') {
       throw new ForbiddenException('Account is not active');
     }

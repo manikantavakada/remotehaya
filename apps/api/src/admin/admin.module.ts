@@ -37,6 +37,15 @@ const ReviewEmployerSchema = z.object({
   reason: z.string().trim().max(1000).optional(),
 });
 
+const UpdateSupportStatusSchema = z.object({
+  status: z.enum(['OPEN', 'IN_PROGRESS', 'WAITING_ON_USER', 'RESOLVED', 'CLOSED']),
+  note: z.string().trim().max(1000).optional(),
+});
+
+const AssignSupportCaseSchema = z.object({
+  assignedToId: z.string().uuid().nullable(),
+});
+
 export function canApproveFeeAdjustment(requestedById: string, approverId: string): boolean {
   return requestedById !== approverId;
 }
@@ -49,6 +58,75 @@ export class AdminController {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
   ) {}
+
+  @Roles('ADMIN', 'SUPPORT')
+  @Get('overview')
+  async getOverview(@CurrentUser() user: AuthenticatedUser) {
+    if (user.role === 'SUPPORT') {
+      const assignedOpen = await this.prisma.supportCase.count({
+        where: { assignedToId: user.id, status: { in: ['OPEN', 'IN_PROGRESS', 'WAITING_ON_USER'] } },
+      });
+      const assignedTotal = await this.prisma.supportCase.count({
+        where: { assignedToId: user.id },
+      });
+      return { role: 'SUPPORT', assignedOpen, assignedTotal };
+    }
+
+    const [
+      totalUsers,
+      pendingReviews,
+      approvedProfiles,
+      verifiedEmployers,
+      pendingEmployers,
+      totalInterviews,
+      activeHires,
+      openSupportCases,
+    ] = await this.prisma.$transaction([
+      this.prisma.user.count(),
+      this.prisma.professionalProfile.count({ where: { status: 'SUBMITTED' } }),
+      this.prisma.professionalProfile.count({ where: { status: 'APPROVED' } }),
+      this.prisma.employerAccount.count({ where: { status: 'VERIFIED' } }),
+      this.prisma.employerAccount.count({ where: { status: 'PENDING' } }),
+      this.prisma.interviewRequest.count(),
+      this.prisma.employmentRecord.count({ where: { status: 'ACTIVE' } }),
+      this.prisma.supportCase.count({ where: { status: { in: ['OPEN', 'IN_PROGRESS', 'WAITING_ON_USER'] } } }),
+    ]);
+
+    return {
+      role: 'ADMIN',
+      totalUsers,
+      pendingReviews,
+      approvedProfiles,
+      verifiedEmployers,
+      pendingEmployers,
+      totalInterviews,
+      activeHires,
+      openSupportCases,
+    };
+  }
+
+  @Roles('ADMIN')
+  @Get('profiles')
+  async listProfiles() {
+    return this.prisma.professionalProfile.findMany({
+      select: {
+        id: true,
+        slug: true,
+        displayName: true,
+        headline: true,
+        country: true,
+        timezone: true,
+        status: true,
+        statusReason: true,
+        isPublic: true,
+        updatedAt: true,
+        primaryCategory: { select: { name: true } },
+        user: { select: { email: true } },
+      },
+      orderBy: { updatedAt: 'desc' },
+      take: 100,
+    });
+  }
 
   @Roles('ADMIN')
   @UseGuards(CsrfGuard)
@@ -90,6 +168,27 @@ export class AdminController {
   }
 
   @Roles('ADMIN')
+  @Get('employers')
+  async listEmployers() {
+    return this.prisma.employerAccount.findMany({
+      select: {
+        id: true,
+        companyName: true,
+        website: true,
+        registrationCountry: true,
+        businessEmail: true,
+        industry: true,
+        status: true,
+        statusReason: true,
+        verifiedAt: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+  }
+
+  @Roles('ADMIN')
   @UseGuards(CsrfGuard)
   @Patch('employers/:id/verify')
   async verifyEmployer(
@@ -128,6 +227,16 @@ export class AdminController {
     return updated;
   }
 
+  @Roles('ADMIN')
+  @Get('staff')
+  async listStaff() {
+    return this.prisma.user.findMany({
+      where: { role: { in: ['ADMIN', 'SUPPORT'] }, status: 'ACTIVE' },
+      select: { id: true, email: true, role: true, mfaEnabled: true },
+      orderBy: { role: 'asc' },
+    });
+  }
+
   @Roles('ADMIN', 'SUPPORT')
   @Get('support-cases')
   async listSupportCases(@CurrentUser() user: AuthenticatedUser) {
@@ -135,9 +244,74 @@ export class AdminController {
     const where = user.role === 'SUPPORT' ? { assignedToId: user.id } : {};
     return this.prisma.supportCase.findMany({
       where,
+      include: {
+        requester: { select: { email: true, role: true } },
+        assignedTo: { select: { id: true, email: true, role: true } },
+      },
       orderBy: { updatedAt: 'desc' },
       take: 100,
     });
+  }
+
+  @Roles('ADMIN', 'SUPPORT')
+  @UseGuards(CsrfGuard)
+  @Patch('support-cases/:id/status')
+  async updateSupportCaseStatus(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    const parsed = UpdateSupportStatusSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+
+    const existing = await this.prisma.supportCase.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Support case not found');
+
+    if (user.role === 'SUPPORT' && existing.assignedToId !== user.id) {
+      throw new ForbiddenException('Support staff can only update assigned cases');
+    }
+
+    const updated = await this.prisma.supportCase.update({
+      where: { id },
+      data: { status: parsed.data.status },
+    });
+
+    await this.audit.record({
+      actorUserId: user.id,
+      action: `SUPPORT_CASE_${parsed.data.status}`,
+      entityType: 'SupportCase',
+      entityId: id,
+      reason: parsed.data.note ?? null,
+    });
+
+    return updated;
+  }
+
+  @Roles('ADMIN')
+  @UseGuards(CsrfGuard)
+  @Patch('support-cases/:id/assign')
+  async assignSupportCase(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    const parsed = AssignSupportCaseSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+
+    const updated = await this.prisma.supportCase.update({
+      where: { id },
+      data: { assignedToId: parsed.data.assignedToId },
+    });
+
+    await this.audit.record({
+      actorUserId: user.id,
+      action: 'SUPPORT_CASE_ASSIGNED',
+      entityType: 'SupportCase',
+      entityId: id,
+      metadata: { assignedToId: parsed.data.assignedToId },
+    });
+
+    return updated;
   }
 
   @Roles('ADMIN')
@@ -172,6 +346,7 @@ export class AdminController {
   @Get('audit')
   async listAuditLogs() {
     return this.prisma.auditLog.findMany({
+      include: { actor: { select: { email: true, role: true } } },
       orderBy: { createdAt: 'desc' },
       take: 200,
     });

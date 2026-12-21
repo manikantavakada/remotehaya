@@ -24,7 +24,7 @@ export default function SignInPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, portal: 'public' }),
       });
       const data = (await res.json()) as { user?: { role?: string }; message?: string };
       if (!res.ok) {

@@ -93,10 +93,15 @@ export class AuthController {
     if (!parsed.success) {
       throw new BadRequestException(parsed.error.flatten());
     }
-    const result = await this.auth.signIn(parsed.data, {
-      ip: req.ip,
-      ua: req.headers['user-agent'],
-    });
+    const rawPortal = (body as { portal?: unknown } | null)?.portal;
+    const portal = rawPortal === 'staff' ? 'staff' : rawPortal === 'public' ? 'public' : undefined;
+    const result = await this.auth.signIn(
+      { ...parsed.data, portal },
+      {
+        ip: req.ip,
+        ua: req.headers['user-agent'],
+      },
+    );
     setAuthCookies(res, result.rawSessionToken, result.csrfToken, result.expiresAt);
     return { user: result.user, csrfToken: result.csrfToken };
   }
