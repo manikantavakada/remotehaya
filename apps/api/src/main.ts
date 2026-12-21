@@ -1,9 +1,19 @@
 import 'reflect-metadata';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
+
+// Load monorepo root .env in Node 22+ without external dependencies
+for (const candidate of [resolve(process.cwd(), '.env'), resolve(process.cwd(), '../../.env')]) {
+  if (existsSync(candidate) && typeof process.loadEnvFile === 'function') {
+    process.loadEnvFile(candidate);
+    break;
+  }
+}
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
