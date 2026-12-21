@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { SiteFooter } from './site-footer';
 import { SiteHeader } from './site-header';
 import { AlertTriangle } from 'lucide-react';
+import { Reveal } from './motion';
 
 const LEGAL_LINKS = [
   { href: '/legal/terms', label: 'Terms of Use' },
@@ -38,9 +39,13 @@ export function LegalPageShell({
           </div>
         </div>
 
-        <h1 className="text-3xl font-bold tracking-tight text-[#17345C]">{title}</h1>
+        <Reveal>
+          <h1 className="text-3xl font-bold tracking-tight text-[#17345C]">{title}</h1>
 
-        <div className="mt-6 space-y-4 text-sm leading-relaxed text-[#4A5C75]">{children}</div>
+          <div className="mt-6 space-y-4 rounded-2xl border border-[#D9E1EC] bg-white p-6 text-sm leading-relaxed text-[#4A5C75] shadow-sm sm:p-8">
+            {children}
+          </div>
+        </Reveal>
 
         <div className="mt-12 border-t border-[#D9E1EC] pt-6">
           <p className="text-xs font-semibold uppercase tracking-wider text-[#5D6F87]">

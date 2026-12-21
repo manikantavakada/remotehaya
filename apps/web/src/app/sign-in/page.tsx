@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Button, Card, Input } from '@remotehaya/ui';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
+import { Reveal } from '@/components/motion';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 
@@ -44,7 +45,8 @@ export default function SignInPage() {
     <div className="flex min-h-screen flex-col bg-[#F5F7FA] text-[#17345C]">
       <SiteHeader />
       <main className="mx-auto flex w-full max-w-md flex-1 items-center px-4 py-14 sm:px-6">
-        <Card className="w-full space-y-6">
+        <Reveal className="w-full">
+        <Card className="w-full space-y-6 p-8 shadow-[0_12px_32px_rgba(23,52,92,0.08)]">
           <div>
             <h1 className="text-2xl font-bold text-[#17345C]">Sign in</h1>
             <p className="mt-1 text-sm text-[#4A5C75]">
@@ -99,6 +101,7 @@ export default function SignInPage() {
             </Link>
           </p>
         </Card>
+        </Reveal>
       </main>
       <SiteFooter />
     </div>

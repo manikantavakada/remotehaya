@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Badge, Button, Card, Input } from '@remotehaya/ui';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
+import { Reveal } from '@/components/motion';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 
@@ -49,7 +50,8 @@ export default function JoinProfessionalPage() {
     <div className="flex min-h-screen flex-col bg-[#F5F7FA] text-[#17345C]">
       <SiteHeader />
       <main className="mx-auto w-full max-w-xl flex-1 px-4 py-12 sm:px-6">
-        <Card className="space-y-6">
+        <Reveal>
+        <Card className="space-y-6 p-8 shadow-[0_12px_32px_rgba(23,52,92,0.08)]">
           <div>
             <Badge variant="blue">Step 1 of 4 — Account</Badge>
             <h1 className="mt-3 text-2xl font-bold text-[#17345C]">Create your professional profile</h1>
@@ -175,6 +177,7 @@ export default function JoinProfessionalPage() {
             </Button>
           </form>
         </Card>
+        </Reveal>
       </main>
       <SiteFooter />
     </div>

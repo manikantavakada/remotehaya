@@ -1,9 +1,10 @@
 import Link from 'next/link';
 import { LAUNCH_CATEGORIES } from '@remotehaya/shared';
 import { Avatar, Badge, Button, Card, Input, buttonVariants } from '@remotehaya/ui';
-import { Globe2, Search, Clock, Languages } from 'lucide-react';
+import { ArrowRight, Clock, Globe2, Languages, Search } from 'lucide-react';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
+import { Reveal, StaggerGrid, StaggerItem } from '@/components/motion';
 
 const API_URL = process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 
@@ -89,9 +90,10 @@ export default async function TalentDirectoryPage({
     <div className="flex min-h-screen flex-col bg-[#F5F7FA] text-[#17345C]">
       <SiteHeader />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
-        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+        <Reveal className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight text-[#17345C]">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#1456B8]">Directory</p>
+            <h1 className="mt-1 text-3xl font-bold tracking-tight text-[#17345C]">
               Find global professionals
             </h1>
             <p className="mt-1 text-sm text-[#4A5C75]">
@@ -99,46 +101,48 @@ export default async function TalentDirectoryPage({
             </p>
           </div>
           {!fetchError ? (
-            <p className="text-sm font-medium text-[#4A5C75]">
+            <Badge variant="blue">
               {total} {total === 1 ? 'professional' : 'professionals'} found
-            </p>
+            </Badge>
           ) : null}
-        </div>
+        </Reveal>
 
-        <form
-          method="GET"
-          action="/talent"
-          className="mt-6 grid grid-cols-1 gap-3 rounded-[14px] border border-[#D9E1EC] bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-5"
-        >
-          <div className="lg:col-span-2">
-            <label htmlFor="q" className="mb-1 block text-xs font-semibold">Keyword, role, or skill</label>
-            <Input id="q" name="q" defaultValue={q} placeholder="e.g. Support, React, Finance" />
-          </div>
-          <div>
-            <label htmlFor="category" className="mb-1 block text-xs font-semibold">Category</label>
-            <select
-              id="category"
-              name="category"
-              defaultValue={category}
-              className="flex h-11 w-full rounded-md border border-[#D9E1EC] bg-white px-3 text-sm text-[#17345C]"
-            >
-              <option value="">All categories</option>
-              {LAUNCH_CATEGORIES.map((c) => (
-                <option key={c.slug} value={c.slug}>{c.name}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="timezone" className="mb-1 block text-xs font-semibold">Time zone</label>
-            <Input id="timezone" name="timezone" defaultValue={timezone} placeholder="e.g. Europe, Asia" />
-          </div>
-          <div className="flex items-end">
-            <Button type="submit" variant="primary" className="w-full">
-              <Search className="h-4 w-4" aria-hidden="true" />
-              Search
-            </Button>
-          </div>
-        </form>
+        <Reveal delay={0.08}>
+          <form
+            method="GET"
+            action="/talent"
+            className="mt-6 grid grid-cols-1 gap-3 rounded-2xl border border-[#D9E1EC] bg-white p-4 shadow-[0_8px_24px_rgba(23,52,92,0.06)] sm:grid-cols-2 lg:grid-cols-5"
+          >
+            <div className="lg:col-span-2">
+              <label htmlFor="q" className="mb-1 block text-xs font-semibold">Keyword, role, or skill</label>
+              <Input id="q" name="q" defaultValue={q} placeholder="e.g. Support, React, Finance" />
+            </div>
+            <div>
+              <label htmlFor="category" className="mb-1 block text-xs font-semibold">Category</label>
+              <select
+                id="category"
+                name="category"
+                defaultValue={category}
+                className="flex h-11 w-full rounded-md border border-[#D9E1EC] bg-white px-3 text-sm text-[#17345C]"
+              >
+                <option value="">All categories</option>
+                {LAUNCH_CATEGORIES.map((c) => (
+                  <option key={c.slug} value={c.slug}>{c.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="timezone" className="mb-1 block text-xs font-semibold">Time zone</label>
+              <Input id="timezone" name="timezone" defaultValue={timezone} placeholder="e.g. Europe, Asia" />
+            </div>
+            <div className="flex items-end">
+              <Button type="submit" variant="primary" className="w-full">
+                <Search className="h-4 w-4" aria-hidden="true" />
+                Search
+              </Button>
+            </div>
+          </form>
+        </Reveal>
 
         {hasFilters ? (
           <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -168,67 +172,72 @@ export default async function TalentDirectoryPage({
             </p>
           </Card>
         ) : (
-          <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+          <StaggerGrid className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
             {items.map((p) => {
               const primaryRole = p.roles.find((r) => r.isPrimary)?.role.name ?? p.headline ?? 'Professional';
               const availLabel = p.availability ? AVAILABILITY_LABEL[p.availability.status] ?? p.availability.status : 'Not specified';
               return (
-                <Card key={p.slug} className="flex flex-col justify-between space-y-4">
-                  <div className="space-y-3">
-                    <div className="flex items-start gap-3">
-                      <Avatar name={p.displayName} />
-                      <div className="min-w-0 flex-1">
-                        <h2 className="truncate text-base font-bold text-[#17345C]">{p.displayName}</h2>
-                        <p className="truncate text-sm font-medium text-[#1456B8]">{primaryRole}</p>
+                <StaggerItem key={p.slug}>
+                  <Card className="group flex h-full flex-col justify-between space-y-4 transition-all hover:border-[#1456B8]/40 hover:shadow-[0_12px_28px_rgba(23,52,92,0.08)]">
+                    <div className="space-y-3">
+                      <div className="flex items-start gap-3">
+                        <Avatar name={p.displayName} />
+                        <div className="min-w-0 flex-1">
+                          <h2 className="truncate text-base font-bold text-[#17345C] group-hover:text-[#1456B8]">
+                            {p.displayName}
+                          </h2>
+                          <p className="truncate text-sm font-medium text-[#1456B8]">{primaryRole}</p>
+                        </div>
                       </div>
-                    </div>
 
-                    <div className="flex flex-wrap gap-2 text-xs text-[#4A5C75]">
-                      <span className="inline-flex items-center gap-1">
-                        <Globe2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        {p.country} · {p.timezone}
-                      </span>
-                      {p.yearsExperience !== null ? (
+                      <div className="flex flex-wrap gap-2 text-xs text-[#4A5C75]">
                         <span className="inline-flex items-center gap-1">
-                          <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                          {p.yearsExperience} yrs
+                          <Globe2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          {p.country} · {p.timezone}
                         </span>
+                        {p.yearsExperience !== null ? (
+                          <span className="inline-flex items-center gap-1">
+                            <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                            {p.yearsExperience} yrs
+                          </span>
+                        ) : null}
+                      </div>
+
+                      {p.skills.length > 0 ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {p.skills.slice(0, 4).map((s) => (
+                            <Badge key={s.skill.slug} variant="neutral">
+                              {s.skill.name}
+                            </Badge>
+                          ))}
+                        </div>
+                      ) : null}
+
+                      {p.languages.length > 0 ? (
+                        <p className="inline-flex items-center gap-1.5 text-xs text-[#5D6F87]">
+                          <Languages className="h-3.5 w-3.5" aria-hidden="true" />
+                          {p.languages.map((l) => l.name).join(', ')}
+                        </p>
                       ) : null}
                     </div>
 
-                    {p.skills.length > 0 ? (
-                      <div className="flex flex-wrap gap-1.5">
-                        {p.skills.slice(0, 4).map((s) => (
-                          <Badge key={s.skill.slug} variant="neutral">
-                            {s.skill.name}
-                          </Badge>
-                        ))}
-                      </div>
-                    ) : null}
-
-                    {p.languages.length > 0 ? (
-                      <p className="inline-flex items-center gap-1.5 text-xs text-[#5D6F87]">
-                        <Languages className="h-3.5 w-3.5" aria-hidden="true" />
-                        {p.languages.map((l) => l.name).join(', ')}
-                      </p>
-                    ) : null}
-                  </div>
-
-                  <div className="flex items-center justify-between border-t border-[#EDF1F6] pt-3">
-                    <Badge variant={p.availability?.status === 'AVAILABLE_NOW' ? 'success' : 'blue'}>
-                      {availLabel}
-                    </Badge>
-                    <Link
-                      href={`/talent/${p.slug}`}
-                      className={buttonVariants({ variant: 'secondary', size: 'sm' })}
-                    >
-                      View Profile
-                    </Link>
-                  </div>
-                </Card>
+                    <div className="flex items-center justify-between border-t border-[#EDF1F6] pt-3">
+                      <Badge variant={p.availability?.status === 'AVAILABLE_NOW' ? 'success' : 'blue'}>
+                        {availLabel}
+                      </Badge>
+                      <Link
+                        href={`/talent/${p.slug}`}
+                        className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+                      >
+                        View Profile
+                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Link>
+                    </div>
+                  </Card>
+                </StaggerItem>
               );
             })}
-          </div>
+          </StaggerGrid>
         )}
 
         {totalPages > 1 ? (
