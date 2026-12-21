@@ -208,6 +208,12 @@ export default function CompanyDashboardPage() {
     void loadAll();
   }, [loadAll]);
 
+  React.useEffect(() => {
+    if (!loading && (!email || !overview)) {
+      window.location.replace('/sign-in');
+    }
+  }, [loading, email, overview]);
+
   async function signOut() {
     await fetch(`${API_URL}/api/v1/auth/sign-out`, {
       method: 'POST',
@@ -400,25 +406,9 @@ export default function CompanyDashboardPage() {
         </div>
       ) : null}
 
-      {loading ? (
+      {loading || !email || !overview ? (
         <main className="mx-auto flex max-w-4xl flex-1 items-center justify-center p-10 text-sm text-[#5D6F87]">
-          Loading employer workspace...
-        </main>
-      ) : !email || !overview ? (
-        <main className="mx-auto flex w-full max-w-2xl flex-1 items-center px-4 py-14">
-          <Card className="w-full space-y-4 p-8">
-            <h1 className="text-2xl font-bold">Employer workspace</h1>
-            <p className="text-sm text-[#4A5C75]">
-              Sign in as a verified company to search talent, save shortlists, request interviews, and manage hires.
-            </p>
-            <p className="rounded-lg bg-[#EEF4FC] p-3 text-xs text-[#17345C]">
-              Demo verified employer: <code>hiring@northwind-demo.example.com</code> / <code>EmployerPass!2026</code>
-            </p>
-            <Link href="/sign-in" className={buttonVariants({ variant: 'primary', size: 'md' })}>
-              Sign In
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </Card>
+          {loading ? 'Loading employer workspace...' : 'Redirecting to sign in...'}
         </main>
       ) : (
         <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6 lg:flex-row">
