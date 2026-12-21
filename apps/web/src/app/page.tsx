@@ -6,6 +6,7 @@ import {
   Calculator,
   CalendarCheck2,
   CheckCircle2,
+  Clock,
   Code2,
   Globe2,
   Headphones,
@@ -76,7 +77,7 @@ const FAQS = [
   },
   {
     q: 'Is the proposed 5% fee active right now?',
-    a: 'No. Payments and fee collection are disabled (`PAYMENTS_ENABLED=false`) pending legal and payment-provider validation.',
+    a: 'No. Online payments and fee collection are disabled pending legal and payment-provider validation.',
   },
 ];
 
@@ -86,56 +87,102 @@ export default function HomePage() {
       <SiteHeader />
 
       <main className="flex-1">
-        {/* Hero with subtle GPU-composited borderless network canvas */}
-        <section className="relative overflow-hidden border-b border-[#EDF1F6] bg-white">
-          <BorderlessNetworkCanvas className="absolute inset-0 h-full w-full opacity-90" />
+        {/* Flagship Hero */}
+        <section className="relative overflow-hidden border-b border-[#D9E1EC] bg-[#F8FAFD]">
+          <BorderlessNetworkCanvas className="absolute inset-0 h-full w-full opacity-95" />
 
-          <div className="relative z-10 mx-auto max-w-6xl px-4 pb-14 pt-16 sm:px-6 sm:pb-20 sm:pt-24">
-            <Reveal className="max-w-3xl">
-              <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#E6BA00] bg-[#FEF9E1] px-3.5 py-1 text-xs font-semibold text-[#17345C] shadow-sm">
-                <span className="h-2 w-2 rounded-full bg-[#F2C400]" aria-hidden="true" />
-                Free employer access · Curated global directory
-              </div>
+          <div className="relative z-10 mx-auto max-w-6xl px-4 pb-16 pt-12 sm:px-6 sm:pb-24 sm:pt-16">
+            <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
+              {/* Left: Editorial headline + CTAs */}
+              <Reveal className="lg:col-span-7">
+                <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#E6BA00] bg-[#FEF9E1] px-3.5 py-1.5 text-xs font-semibold text-[#17345C] shadow-sm">
+                  <span className="h-2 w-2 rounded-full bg-[#F2C400]" aria-hidden="true" />
+                  Free employer access · Curated global talent
+                </div>
 
-              <h1 className="text-4xl font-bold tracking-tight text-[#17345C] sm:text-6xl sm:leading-[1.06]">
-                Find the talent your business needs.{' '}
-                <span className="text-[#1456B8]">Across borders.</span>
-              </h1>
+                <h1 className="text-4xl font-bold tracking-tight text-[#17345C] sm:text-6xl sm:leading-[1.06]">
+                  Find the talent your business needs.{' '}
+                  <span className="text-[#1456B8]">Across borders.</span>
+                </h1>
 
-              <p className="mt-6 max-w-2xl text-base leading-relaxed text-[#4A5C75] sm:text-lg">
-                Discover curated, assessment-reviewed global professionals directly. Companies
-                search profiles, save shortlists, and request interviews completely free.
-              </p>
+                <p className="mt-6 max-w-xl text-base leading-relaxed text-[#4A5C75] sm:text-lg">
+                  Discover curated, assessment-reviewed global professionals directly. Companies
+                  search profiles, save shortlists, and request interviews completely free.
+                </p>
 
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                <Link
-                  href="/talent"
-                  className={
-                    buttonVariants({ variant: 'primary', size: 'lg' }) +
-                    ' shadow-[0_6px_18px_rgba(20,86,184,0.22)] transition-transform hover:-translate-y-0.5'
-                  }
-                >
-                  Explore Talent
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
-                <Link
-                  href="/join/professional"
-                  className={
-                    buttonVariants({ variant: 'secondary', size: 'lg' }) +
-                    ' transition-transform hover:-translate-y-0.5'
-                  }
-                >
-                  Create Your Professional Profile
-                </Link>
-              </div>
-            </Reveal>
+                <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+                  <Link
+                    href="/talent"
+                    className={
+                      buttonVariants({ variant: 'primary', size: 'lg' }) +
+                      ' shadow-[0_8px_22px_rgba(20,86,184,0.24)] transition-transform hover:-translate-y-0.5'
+                    }
+                  >
+                    Explore Talent
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                  <Link
+                    href="/join/professional"
+                    className={
+                      buttonVariants({ variant: 'secondary', size: 'lg' }) +
+                      ' bg-white transition-transform hover:-translate-y-0.5'
+                    }
+                  >
+                    Create Your Professional Profile
+                  </Link>
+                </div>
+              </Reveal>
+
+              {/* Right: Clean Platform Highlights Panel (zero fake metrics/testimonials) */}
+              <Reveal delay={0.1} className="lg:col-span-5">
+                <div className="rounded-2xl border border-[#D9E1EC] bg-white p-6 shadow-[0_18px_48px_rgba(23,52,92,0.09)]">
+                  <div className="flex items-center justify-between border-b border-[#EDF1F6] pb-4">
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-wider text-[#1456B8]">
+                        Platform Standard
+                      </p>
+                      <h2 className="mt-0.5 text-base font-bold text-[#17345C]">
+                        Built for direct, trusted hiring
+                      </h2>
+                    </div>
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FEF9E1] text-[#17345C]">
+                      <Globe2 className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                  </div>
+
+                  <div className="mt-4 space-y-3.5 text-sm">
+                    <div className="flex items-start gap-3">
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#166534]" aria-hidden="true" />
+                      <div>
+                        <p className="font-semibold text-[#17345C]">$0 for companies to use</p>
+                        <p className="text-xs text-[#5D6F87]">No subscriptions, profile-view fees, or interview charges.</p>
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-3">
+                      <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#1456B8]" aria-hidden="true" />
+                      <div>
+                        <p className="font-semibold text-[#17345C]">Assessment &amp; human review</p>
+                        <p className="text-xs text-[#5D6F87]">Only approved, opted-in profiles appear in public search.</p>
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-3">
+                      <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#1456B8]" aria-hidden="true" />
+                      <div>
+                        <p className="font-semibold text-[#17345C]">Time-zone aware interviews</p>
+                        <p className="text-xs text-[#5D6F87]">UTC storage, local zone labels, and conflict protection.</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </Reveal>
+            </div>
 
             {/* Elevated Search Bar */}
-            <Reveal delay={0.12}>
+            <Reveal delay={0.14}>
               <form
                 action="/talent"
                 method="GET"
-                className="mt-12 grid grid-cols-1 gap-3 rounded-2xl border border-[#D9E1EC] bg-white/95 p-4 shadow-[0_12px_32px_rgba(23,52,92,0.08)] backdrop-blur-sm sm:grid-cols-4"
+                className="mt-12 grid grid-cols-1 gap-3 rounded-2xl border border-[#D9E1EC] bg-white p-4 shadow-[0_14px_38px_rgba(23,52,92,0.09)] sm:grid-cols-4"
               >
                 <div>
                   <label htmlFor="hero-q" className="mb-1.5 block text-xs font-semibold text-[#17345C]">
@@ -167,7 +214,7 @@ export default function HomePage() {
         </section>
 
         {/* Value Strip */}
-        <section className="border-b border-[#D9E1EC] bg-[#F5F7FA]">
+        <section className="border-b border-[#D9E1EC] bg-white">
           <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-4 py-9 sm:grid-cols-3 sm:px-6">
             <div className="flex items-start gap-3.5">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EEF4FC] text-[#1456B8]">
@@ -175,7 +222,7 @@ export default function HomePage() {
               </span>
               <div>
                 <h2 className="text-sm font-bold text-[#17345C]">Free employer access</h2>
-                <p className="mt-1 text-sm text-[#4A5C75]">No subscriptions, profile-view fees, or interview charges.</p>
+                <p className="mt-1 text-sm text-[#4A5C75]">Search, shortlist, and request interviews at zero cost.</p>
               </div>
             </div>
             <div className="flex items-start gap-3.5">
@@ -184,7 +231,7 @@ export default function HomePage() {
               </span>
               <div>
                 <h2 className="text-sm font-bold text-[#17345C]">Curated profiles</h2>
-                <p className="mt-1 text-sm text-[#4A5C75]">Every listed professional completes a role assessment and review.</p>
+                <p className="mt-1 text-sm text-[#4A5C75]">Structured experience, backed skills, and clear credentials.</p>
               </div>
             </div>
             <div className="flex items-start gap-3.5">
@@ -193,7 +240,7 @@ export default function HomePage() {
               </span>
               <div>
                 <h2 className="text-sm font-bold text-[#17345C]">Direct interview requests</h2>
-                <p className="mt-1 text-sm text-[#4A5C75]">Time-zone labelled scheduling with conflict protection.</p>
+                <p className="mt-1 text-sm text-[#4A5C75]">Coordinate across borders with transparent status tracking.</p>
               </div>
             </div>
           </div>
@@ -324,6 +371,32 @@ export default function HomePage() {
 
             <Reveal delay={0.08}>
               <FaqAccordion items={FAQS} />
+            </Reveal>
+
+            <Reveal delay={0.12}>
+              <div className="mt-14 flex flex-col items-start justify-between gap-5 rounded-2xl bg-[#1456B8] p-8 text-white shadow-[0_14px_32px_rgba(20,86,184,0.22)] sm:flex-row sm:items-center">
+                <div>
+                  <h3 className="text-2xl font-bold">Ready to hire or get discovered?</h3>
+                  <p className="mt-1 text-sm text-white/85">
+                    Explore approved global talent or create your professional profile today.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-3">
+                  <Link
+                    href="/talent"
+                    className="inline-flex items-center gap-2 rounded-lg bg-[#F2C400] px-5 py-2.5 text-sm font-bold text-[#17345C] transition-transform hover:-translate-y-0.5"
+                  >
+                    Explore Talent
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                  <Link
+                    href="/join"
+                    className="inline-flex items-center rounded-lg border border-white/40 px-5 py-2.5 text-sm font-semibold text-white hover:bg-white/10"
+                  >
+                    Join RemoteHaya
+                  </Link>
+                </div>
+              </div>
             </Reveal>
           </div>
         </section>
