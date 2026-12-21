@@ -1,0 +1,29 @@
+{
+  "name": "remotehaya",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.12.1",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=10.0.0"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "clean": "turbo run clean && rm -rf node_modules",
+    "db:generate": "pnpm --filter @remotehaya/api db:generate",
+    "db:migrate": "pnpm --filter @remotehaya/api db:migrate",
+    "db:push": "pnpm --filter @remotehaya/api db:push",
+    "db:seed": "pnpm --filter @remotehaya/api db:seed",
+    "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,md,css}\""
+  },
+  "devDependencies": {
+    "@types/node": "22.15.3",
+    "prettier": "3.5.3",
+    "turbo": "2.5.4",
+    "typescript": "5.8.3"
+  }
+}

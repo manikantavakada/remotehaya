@@ -1,0 +1,56 @@
+/* RemoteHaya Design System Tokens — WCAG 2.2 AA Compliant
+ *
+ * Colour usage rule:
+ * - Blue (#1456B8): primary actions, links, headings, active controls
+ * - Yellow (#F2C400): small accents & active indicators ONLY.
+ *   NEVER use yellow for text or essential icons on white (contrast ~1.7:1).
+ *   Navy (#17345C) text on yellow (#F2C400) has high contrast (~8.9:1).
+ * - Navy (#17345C): strong text, primary headings, footer background
+ */
+
+:root {
+  --rh-blue: #1456b8;
+  --rh-blue-hover: #0f4494;
+  --rh-blue-soft: #eef4fc;
+  --rh-yellow: #f2c400;
+  --rh-yellow-soft: #fef9e1;
+  --rh-navy: #17345c;
+  --rh-navy-deep: #102542;
+  --rh-surface: #ffffff;
+  --rh-surface-muted: #f5f7fa;
+  --rh-surface-subtle: #edf1f6;
+  --rh-border: #d9e1ec;
+  --rh-border-strong: #b9c6d8;
+  --rh-text: #17345c;
+  --rh-text-secondary: #4a5c75;
+  --rh-text-muted: #5d6f87;
+  --rh-success: #166534;
+  --rh-success-soft: #ecfdf3;
+  --rh-warning: #854d0e;
+  --rh-warning-soft: #fef9c3;
+  --rh-danger: #991b1b;
+  --rh-danger-soft: #fef2f2;
+
+  --rh-radius-sm: 6px;
+  --rh-radius-md: 10px;
+  --rh-radius-lg: 14px;
+  --rh-shadow-card: 0 1px 2px rgba(23, 52, 92, 0.05), 0 1px 3px rgba(23, 52, 92, 0.04);
+  --rh-shadow-card-hover: 0 4px 12px rgba(23, 52, 92, 0.08);
+  --rh-focus-ring: 0 0 0 3px rgba(20, 86, 184, 0.32);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.rh-focus-visible:focus-visible {
+  outline: 2px solid var(--rh-blue);
+  outline-offset: 2px;
+}

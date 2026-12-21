@@ -1,0 +1,805 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [pg_trgm, pgcrypto]
+}
+
+// =============================================================================
+// ENUMS
+// =============================================================================
+
+enum UserRole {
+  PROFESSIONAL
+  EMPLOYER
+  ADMIN
+  SUPPORT
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DELETION_REQUESTED
+  DELETED
+}
+
+enum ProfileStatus {
+  DRAFT
+  SUBMITTED
+  CHANGES_REQUESTED
+  APPROVED
+  DECLINED
+  SUSPENDED
+}
+
+enum EmployerStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+  RESTRICTED
+}
+
+enum AssessmentStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  SUBMITTED
+  PASSED
+  NEEDS_IMPROVEMENT
+}
+
+enum InterviewStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  RESCHEDULE_REQUESTED
+  CANCELLED
+  COMPLETED
+  NO_SHOW
+}
+
+enum InterviewFormat {
+  VIDEO
+  PHONE
+  IN_PERSON
+  OTHER
+}
+
+enum PipelineStage {
+  DISCOVERED
+  SHORTLISTED
+  INTERVIEW
+  OFFER
+  HIRED
+  NOT_PROCEEDING
+}
+
+enum PaymentStatus {
+  PENDING
+  PROCESSING
+  PAID
+  FAILED
+  REVERSED
+  UNDER_REVIEW
+}
+
+enum AvailabilityStatus {
+  AVAILABLE_NOW
+  AVAILABLE_SOON
+  OPEN_TO_OFFERS
+  NOT_AVAILABLE
+}
+
+enum CredentialVerification {
+  VERIFIED
+  SELF_DECLARED
+}
+
+enum PayPeriod {
+  HOURLY
+  MONTHLY
+  ANNUAL
+}
+
+enum RevisionStatus {
+  PENDING_REVIEW
+  APPROVED
+  CHANGES_REQUESTED
+  REJECTED
+}
+
+enum ReviewDecision {
+  APPROVED
+  CHANGES_REQUESTED
+  DECLINED
+  SUSPENDED
+}
+
+enum EmploymentStatus {
+  ACTIVE
+  ENDED
+  CANCELLED
+}
+
+enum LedgerEntryType {
+  FEE_ACCRUAL
+  ADJUSTMENT
+  REVERSAL
+}
+
+enum EmailDeliveryStatus {
+  QUEUED
+  SENT
+  FAILED
+}
+
+enum SupportCaseStatus {
+  OPEN
+  IN_PROGRESS
+  WAITING_ON_USER
+  RESOLVED
+  CLOSED
+}
+
+enum ReportStatus {
+  OPEN
+  UNDER_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+// =============================================================================
+// IDENTITY & ACCESS
+// =============================================================================
+
+model User {
+  id                  String     @id @default(uuid()) @db.Uuid
+  email               String     @unique
+  passwordHash        String
+  role                UserRole
+  status              UserStatus @default(ACTIVE)
+  emailVerifiedAt     DateTime?  @db.Timestamptz
+  mfaEnabled          Boolean    @default(false)
+  mfaSecretEncrypted  String?
+  lastLoginAt         DateTime?  @db.Timestamptz
+  createdAt           DateTime   @default(now()) @db.Timestamptz
+  updatedAt           DateTime   @updatedAt @db.Timestamptz
+
+  sessions             Session[]
+  professionalProfile  ProfessionalProfile?
+  employerAccount      EmployerAccount?
+  notifications        Notification[]
+  emailLogs            EmailLog[]
+  termsAcceptances     TermsAcceptance[]
+  supportCasesCreated  SupportCase[]       @relation("SupportRequester")
+  supportCasesAssigned SupportCase[]       @relation("SupportAssignee")
+  reportsFiled         Report[]            @relation("ReportFiler")
+  auditLogs            AuditLog[]          @relation("AuditActor")
+  reviewsAuthored      Review[]            @relation("ReviewAuthor")
+  feeAdjustmentsReq    FeeLedgerEntry[]    @relation("FeeRequestedBy")
+  feeAdjustmentsAppr   FeeLedgerEntry[]    @relation("FeeApprovedBy")
+
+  @@index([role, status])
+}
+
+model Session {
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @db.Uuid
+  tokenHash     String    @unique
+  ipAddress     String?
+  userAgent     String?
+  expiresAt     DateTime  @db.Timestamptz
+  revokedAt     DateTime? @db.Timestamptz
+  rotatedFromId String?   @db.Uuid
+  createdAt     DateTime  @default(now()) @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+// =============================================================================
+// TAXONOMY
+// =============================================================================
+
+model Category {
+  id          String   @id @default(uuid()) @db.Uuid
+  slug        String   @unique
+  name        String
+  description String?
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now()) @db.Timestamptz
+  updatedAt   DateTime @updatedAt @db.Timestamptz
+
+  roles    Role[]
+  profiles ProfessionalProfile[]
+}
+
+model Role {
+  id         String   @id @default(uuid()) @db.Uuid
+  categoryId String   @db.Uuid
+  slug       String   @unique
+  name       String
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now()) @db.Timestamptz
+
+  category     Category      @relation(fields: [categoryId], references: [id])
+  profileRoles ProfileRole[]
+  assessments  Assessment[]
+
+  @@index([categoryId])
+}
+
+model Skill {
+  id        String   @id @default(uuid()) @db.Uuid
+  slug      String   @unique
+  name      String
+  createdAt DateTime @default(now()) @db.Timestamptz
+
+  profileSkills ProfileSkill[]
+}
+
+// =============================================================================
+// PROFESSIONAL PROFILES
+// =============================================================================
+
+model ProfessionalProfile {
+  id                  String        @id @default(uuid()) @db.Uuid
+  userId              String        @unique @db.Uuid
+  slug                String        @unique
+  displayName         String
+  firstName           String
+  lastName            String
+  headline            String?
+  summary             String?
+  primaryCategoryId   String?       @db.Uuid
+  country             String        @db.Char(2)
+  timezone            String
+  yearsExperience     Int?
+  avatarObjectKey     String?
+  avatarConsentedAt   DateTime?     @db.Timestamptz
+  compAmountMinor     Int?
+  compCurrency        String?       @db.Char(3)
+  compPeriod          PayPeriod?
+  compPublic          Boolean       @default(false)
+  phonePrivate        String?
+  addressPrivate      String?
+  status              ProfileStatus @default(DRAFT)
+  statusReason        String?
+  isPublic            Boolean       @default(false)
+  indexOptIn          Boolean       @default(false)
+  approvedSnapshot    Json?
+  approvedAt          DateTime?     @db.Timestamptz
+  submittedAt         DateTime?     @db.Timestamptz
+  profileViews        Int           @default(0)
+  createdAt           DateTime      @default(now()) @db.Timestamptz
+  updatedAt           DateTime      @updatedAt @db.Timestamptz
+
+  user                  User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  primaryCategory       Category?              @relation(fields: [primaryCategoryId], references: [id])
+  revisions             ProfileRevision[]
+  roles                 ProfileRole[]
+  skills                ProfileSkill[]
+  experiences           Experience[]
+  portfolioItems        PortfolioItem[]
+  credentials           Credential[]
+  languages             Language[]
+  availability          Availability?
+  assessmentSubmissions AssessmentSubmission[]
+  reviews               Review[]
+  shortlistItems        ShortlistItem[]
+  interviewRequests     InterviewRequest[]
+  pipelineEntries       PipelineEntry[]
+  employmentRecords     EmploymentRecord[]
+  feeLedgerEntries      FeeLedgerEntry[]
+  statements            Statement[]
+
+  @@index([status, isPublic, primaryCategoryId, updatedAt])
+  @@index([country, timezone])
+  @@index([compCurrency, compPeriod, compAmountMinor])
+}
+
+model ProfileRevision {
+  id             String         @id @default(uuid()) @db.Uuid
+  profileId      String         @db.Uuid
+  payload        Json
+  status         RevisionStatus @default(PENDING_REVIEW)
+  reviewerReason String?
+  createdAt      DateTime       @default(now()) @db.Timestamptz
+  reviewedAt     DateTime?      @db.Timestamptz
+
+  profile ProfessionalProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, status])
+}
+
+model ProfileRole {
+  id                 String   @id @default(uuid()) @db.Uuid
+  profileId          String   @db.Uuid
+  roleId             String   @db.Uuid
+  isPrimary          Boolean  @default(false)
+  backedByAssessment Boolean  @default(false)
+  evidenceNote       String?
+  createdAt          DateTime @default(now()) @db.Timestamptz
+
+  profile ProfessionalProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  role    Role                @relation(fields: [roleId], references: [id])
+
+  @@unique([profileId, roleId])
+}
+
+model ProfileSkill {
+  id        String   @id @default(uuid()) @db.Uuid
+  profileId String   @db.Uuid
+  skillId   String   @db.Uuid
+  yearsUsed Int?
+  createdAt DateTime @default(now()) @db.Timestamptz
+
+  profile ProfessionalProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  skill   Skill               @relation(fields: [skillId], references: [id])
+
+  @@unique([profileId, skillId])
+}
+
+model Experience {
+  id          String    @id @default(uuid()) @db.Uuid
+  profileId   String    @db.Uuid
+  title       String
+  company     String
+  startDate   DateTime  @db.Date
+  endDate     DateTime? @db.Date
+  isCurrent   Boolean   @default(false)
+  description String?
+  isPublic    Boolean   @default(true)
+  createdAt   DateTime  @default(now()) @db.Timestamptz
+
+  profile ProfessionalProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
+}
+
+model PortfolioItem {
+  id          String   @id @default(uuid()) @db.Uuid
+  profileId   String   @db.Uuid
+  title       String
+  description String?
+  url         String?
+  objectKey   String?
+  isPublic    Boolean  @default(true)
+  createdAt   DateTime @default(now()) @db.Timestamptz
+
+  profile ProfessionalProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
+}
+
+model Credential {
+  id                 String                 @id @default(uuid()) @db.Uuid
+  profileId          String                 @db.Uuid
+  type               String
+  title              String
+  issuer             String
+  issuedYear         Int?
+  verificationStatus CredentialVerification @default(SELF_DECLARED)
+  evidenceObjectKey  String?
+  isPublic           Boolean                @default(true)
+  createdAt          DateTime               @default(now()) @db.Timestamptz
+
+  profile ProfessionalProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
+}
+
+model Language {
+  id          String @id @default(uuid()) @db.Uuid
+  profileId   String @db.Uuid
+  code        String
+  name        String
+  proficiency String
+
+  profile ProfessionalProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, code])
+}
+
+model Availability {
+  id           String             @id @default(uuid()) @db.Uuid
+  profileId    String             @unique @db.Uuid
+  status       AvailabilityStatus @default(AVAILABLE_NOW)
+  hoursPerWeek Int?
+  timezone     String
+  workingHours String?
+  noticePeriod String?
+  updatedAt    DateTime           @updatedAt @db.Timestamptz
+
+  profile ProfessionalProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+}
+
+// =============================================================================
+// ASSESSMENTS & REVIEWS
+// =============================================================================
+
+model Assessment {
+  id          String   @id @default(uuid()) @db.Uuid
+  roleId      String   @db.Uuid
+  title       String
+  description String?
+  schemaJson  Json
+  version     Int      @default(1)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now()) @db.Timestamptz
+  updatedAt   DateTime @updatedAt @db.Timestamptz
+
+  role        Role                   @relation(fields: [roleId], references: [id])
+  submissions AssessmentSubmission[]
+
+  @@index([roleId, isActive])
+}
+
+model AssessmentSubmission {
+  id            String           @id @default(uuid()) @db.Uuid
+  assessmentId  String           @db.Uuid
+  profileId     String           @db.Uuid
+  answersJson   Json
+  fileObjectKey String?
+  status        AssessmentStatus @default(NOT_STARTED)
+  reviewerNotes String?
+  submittedAt   DateTime?        @db.Timestamptz
+  reviewedAt    DateTime?        @db.Timestamptz
+  createdAt     DateTime         @default(now()) @db.Timestamptz
+  updatedAt     DateTime         @updatedAt @db.Timestamptz
+
+  assessment Assessment          @relation(fields: [assessmentId], references: [id])
+  profile    ProfessionalProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, status])
+  @@index([assessmentId, status])
+}
+
+model Review {
+  id         String         @id @default(uuid()) @db.Uuid
+  profileId  String         @db.Uuid
+  reviewerId String         @db.Uuid
+  decision   ReviewDecision
+  reason     String
+  diffJson   Json?
+  createdAt  DateTime       @default(now()) @db.Timestamptz
+
+  profile  ProfessionalProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  reviewer User                @relation("ReviewAuthor", fields: [reviewerId], references: [id])
+
+  @@index([profileId, createdAt])
+}
+
+// =============================================================================
+// EMPLOYERS, SHORTLISTS, INTERVIEWS, PIPELINE & EMPLOYMENT
+// =============================================================================
+
+model EmployerAccount {
+  id                  String         @id @default(uuid()) @db.Uuid
+  userId              String         @unique @db.Uuid
+  companyName         String
+  website             String
+  registrationCountry String         @db.Char(2)
+  businessEmail       String
+  representativeName  String
+  representativeRole  String
+  industry            String
+  description         String
+  status              EmployerStatus @default(PENDING)
+  statusReason        String?
+  verifiedAt          DateTime?      @db.Timestamptz
+  createdAt           DateTime       @default(now()) @db.Timestamptz
+  updatedAt           DateTime       @updatedAt @db.Timestamptz
+
+  user                  User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verificationDocuments VerificationDocument[]
+  shortlists            Shortlist[]
+  interviewRequests     InterviewRequest[]
+  pipelineEntries       PipelineEntry[]
+  employmentRecords     EmploymentRecord[]
+
+  @@index([status])
+}
+
+model VerificationDocument {
+  id          String    @id @default(uuid()) @db.Uuid
+  employerId  String    @db.Uuid
+  docType     String
+  objectKey   String    @unique
+  mimeType    String
+  sizeBytes   Int
+  scanStatus  String    @default("PENDING")
+  uploadedAt  DateTime  @default(now()) @db.Timestamptz
+  retainUntil DateTime? @db.Timestamptz
+
+  employer EmployerAccount @relation(fields: [employerId], references: [id], onDelete: Cascade)
+
+  @@index([employerId])
+}
+
+model Shortlist {
+  id         String   @id @default(uuid()) @db.Uuid
+  employerId String   @db.Uuid
+  name       String
+  createdAt  DateTime @default(now()) @db.Timestamptz
+  updatedAt  DateTime @updatedAt @db.Timestamptz
+
+  employer EmployerAccount @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  items    ShortlistItem[]
+
+  @@unique([employerId, name])
+}
+
+model ShortlistItem {
+  id          String   @id @default(uuid()) @db.Uuid
+  shortlistId String   @db.Uuid
+  profileId   String   @db.Uuid
+  note        String?
+  createdAt   DateTime @default(now()) @db.Timestamptz
+
+  shortlist Shortlist           @relation(fields: [shortlistId], references: [id], onDelete: Cascade)
+  profile   ProfessionalProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([shortlistId, profileId])
+}
+
+model InterviewRequest {
+  id                   String          @id @default(uuid()) @db.Uuid
+  employerId           String          @db.Uuid
+  profileId            String          @db.Uuid
+  startsAtUtc          DateTime        @db.Timestamptz
+  endsAtUtc            DateTime        @db.Timestamptz
+  durationMinutes      Int
+  employerTimezone     String
+  professionalTimezone String
+  format               InterviewFormat
+  message              String?
+  status               InterviewStatus @default(PENDING)
+  outcomeNote          String?
+  createdAt            DateTime        @default(now()) @db.Timestamptz
+  updatedAt            DateTime        @updatedAt @db.Timestamptz
+
+  employer EmployerAccount     @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  profile  ProfessionalProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  events   InterviewEvent[]
+
+  @@index([employerId, status])
+  @@index([profileId, startsAtUtc, endsAtUtc])
+}
+
+// Append-only history table
+model InterviewEvent {
+  id          String          @id @default(uuid()) @db.Uuid
+  interviewId String          @db.Uuid
+  fromStatus  InterviewStatus?
+  toStatus    InterviewStatus
+  actorUserId String          @db.Uuid
+  note        String?
+  createdAt   DateTime        @default(now()) @db.Timestamptz
+
+  interview InterviewRequest @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+
+  @@index([interviewId, createdAt])
+}
+
+model PipelineEntry {
+  id         String        @id @default(uuid()) @db.Uuid
+  employerId String        @db.Uuid
+  profileId  String        @db.Uuid
+  stage      PipelineStage @default(DISCOVERED)
+  note       String?
+  updatedAt  DateTime      @updatedAt @db.Timestamptz
+  createdAt  DateTime      @default(now()) @db.Timestamptz
+
+  employer EmployerAccount     @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  profile  ProfessionalProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([employerId, profileId])
+  @@index([employerId, stage])
+}
+
+model EmploymentRecord {
+  id                 String           @id @default(uuid()) @db.Uuid
+  employerId         String           @db.Uuid
+  profileId          String           @db.Uuid
+  roleTitle          String
+  status             EmploymentStatus @default(ACTIVE)
+  startedAt          DateTime         @db.Date
+  endedAt            DateTime?        @db.Date
+  compAmountMinor    Int?
+  compCurrency       String?          @db.Char(3)
+  compPeriod         PayPeriod?
+  outcomeSummary     String?
+  createdAt          DateTime         @default(now()) @db.Timestamptz
+  updatedAt          DateTime         @updatedAt @db.Timestamptz
+
+  employer EmployerAccount     @relation(fields: [employerId], references: [id])
+  profile  ProfessionalProfile @relation(fields: [profileId], references: [id])
+
+  @@index([employerId, status])
+  @@index([profileId, status])
+}
+
+// =============================================================================
+// TERMS, PILOT FEES & STATEMENTS (HARD GATE: PAYMENTS_ENABLED=false)
+// =============================================================================
+
+model MembershipTermsVersion {
+  id          String    @id @default(uuid()) @db.Uuid
+  version     String    @unique
+  title       String
+  bodyHtml    String
+  isDraft     Boolean   @default(true)
+  publishedAt DateTime? @db.Timestamptz
+  createdAt   DateTime  @default(now()) @db.Timestamptz
+
+  acceptances TermsAcceptance[]
+}
+
+// Immutable acceptance record
+model TermsAcceptance {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @db.Uuid
+  termsVersionId String   @db.Uuid
+  ipAddress      String?
+  userAgent      String?
+  acceptedAt     DateTime @default(now()) @db.Timestamptz
+
+  user         User                   @relation(fields: [userId], references: [id])
+  termsVersion MembershipTermsVersion @relation(fields: [termsVersionId], references: [id])
+
+  @@unique([userId, termsVersionId])
+}
+
+model FeeRule {
+  id            String    @id @default(uuid()) @db.Uuid
+  version       String    @unique
+  rateBps       Int
+  feeBase       String
+  triggerEvent  String
+  isActive      Boolean   @default(false)
+  effectiveFrom DateTime? @db.Timestamptz
+  notes         String?
+  createdAt     DateTime  @default(now()) @db.Timestamptz
+
+  ledgerEntries FeeLedgerEntry[]
+}
+
+// Append-only ledger; adjustments require second approver (requestedById != approvedById)
+model FeeLedgerEntry {
+  id            String          @id @default(uuid()) @db.Uuid
+  profileId     String          @db.Uuid
+  feeRuleId     String          @db.Uuid
+  entryType     LedgerEntryType
+  basisMinor    Int
+  feeMinor      Int
+  currency      String          @db.Char(3)
+  status        PaymentStatus   @default(PENDING)
+  reason        String
+  requestedById String          @db.Uuid
+  approvedById  String?         @db.Uuid
+  createdAt     DateTime        @default(now()) @db.Timestamptz
+
+  profile     ProfessionalProfile @relation(fields: [profileId], references: [id])
+  feeRule     FeeRule             @relation(fields: [feeRuleId], references: [id])
+  requestedBy User                @relation("FeeRequestedBy", fields: [requestedById], references: [id])
+  approvedBy  User?               @relation("FeeApprovedBy", fields: [approvedById], references: [id])
+
+  @@index([profileId, createdAt])
+}
+
+model Statement {
+  id              String   @id @default(uuid()) @db.Uuid
+  profileId       String   @db.Uuid
+  periodStart     DateTime @db.Date
+  periodEnd       DateTime @db.Date
+  basisMinor      Int
+  rateBps         Int
+  feeMinor        Int
+  deductionsMinor Int      @default(0)
+  netMinor        Int
+  currency        String   @db.Char(3)
+  createdAt       DateTime @default(now()) @db.Timestamptz
+
+  profile ProfessionalProfile @relation(fields: [profileId], references: [id])
+
+  @@index([profileId, periodStart])
+}
+
+// =============================================================================
+// NOTIFICATIONS, EMAIL, SUPPORT, REPORTS, AUDIT & FEATURE FLAGS
+// =============================================================================
+
+model Notification {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  type      String
+  title     String
+  body      String
+  linkUrl   String?
+  readAt    DateTime? @db.Timestamptz
+  createdAt DateTime  @default(now()) @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+}
+
+model EmailLog {
+  id         String              @id @default(uuid()) @db.Uuid
+  userId     String?             @db.Uuid
+  template   String
+  toEmail    String
+  status     EmailDeliveryStatus @default(QUEUED)
+  providerId String?
+  error      String?
+  createdAt  DateTime            @default(now()) @db.Timestamptz
+  sentAt     DateTime?           @db.Timestamptz
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([status, createdAt])
+}
+
+model SupportCase {
+  id           String            @id @default(uuid()) @db.Uuid
+  requesterId  String            @db.Uuid
+  assignedToId String?           @db.Uuid
+  subject      String
+  description  String
+  status       SupportCaseStatus @default(OPEN)
+  createdAt    DateTime          @default(now()) @db.Timestamptz
+  updatedAt    DateTime          @updatedAt @db.Timestamptz
+
+  requester  User  @relation("SupportRequester", fields: [requesterId], references: [id])
+  assignedTo User? @relation("SupportAssignee", fields: [assignedToId], references: [id])
+
+  @@index([assignedToId, status])
+  @@index([requesterId])
+}
+
+model Report {
+  id          String       @id @default(uuid()) @db.Uuid
+  filerId     String?      @db.Uuid
+  targetType  String
+  targetId    String
+  reason      String
+  details     String?
+  status      ReportStatus @default(OPEN)
+  createdAt   DateTime     @default(now()) @db.Timestamptz
+  updatedAt   DateTime     @updatedAt @db.Timestamptz
+
+  filer User? @relation("ReportFiler", fields: [filerId], references: [id])
+
+  @@index([status, createdAt])
+}
+
+// Append-only audit log
+model AuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  actorUserId String?  @db.Uuid
+  action      String
+  entityType  String
+  entityId    String
+  reason      String?
+  metadata    Json?
+  ipAddress   String?
+  createdAt   DateTime @default(now()) @db.Timestamptz
+
+  actor User? @relation("AuditActor", fields: [actorUserId], references: [id])
+
+  @@index([entityType, entityId, createdAt])
+  @@index([actorUserId, createdAt])
+}
+
+model FeatureFlag {
+  key         String   @id
+  enabled     Boolean  @default(false)
+  description String?
+  updatedAt   DateTime @updatedAt @db.Timestamptz
+}
