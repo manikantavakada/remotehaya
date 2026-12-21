@@ -3,6 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
+import { LAUNCH_CATEGORIES } from '@remotehaya/shared';
 import { Avatar, Badge, Button, Card, Input, buttonVariants } from '@remotehaya/ui';
 import {
   LayoutDashboard,
@@ -134,6 +135,10 @@ export default function CompanyDashboardPage() {
   const [overview, setOverview] = React.useState<OverviewResponse | null>(null);
   const [talent, setTalent] = React.useState<TalentItem[]>([]);
   const [searchQ, setSearchQ] = React.useState('');
+  const [searchCategory, setSearchCategory] = React.useState('');
+  const [searchAvailability, setSearchAvailability] = React.useState('');
+  const [searchTimezone, setSearchTimezone] = React.useState('');
+  const [overviewFilterQ, setOverviewFilterQ] = React.useState('');
   const [shortlists, setShortlists] = React.useState<Shortlist[]>([]);
   const [interviews, setInterviews] = React.useState<InterviewRow[]>([]);
   const [pipeline, setPipeline] = React.useState<PipelineRow[]>([]);
@@ -212,16 +217,31 @@ export default function CompanyDashboardPage() {
     window.location.href = '/sign-in';
   }
 
-  async function searchTalent(e?: React.FormEvent) {
-    e?.preventDefault();
-    const qs = new URLSearchParams({ limit: '24' });
-    if (searchQ.trim()) qs.set('q', searchQ.trim());
-    const res = await fetch(`${API_URL}/api/v1/talent?${qs.toString()}`);
-    if (res.ok) {
-      const td = (await res.json()) as { items: TalentItem[] };
-      setTalent(td.items);
+  const savedProfileIds = React.useMemo(() => {
+    const ids = new Set<string>();
+    for (const sl of shortlists) {
+      for (const item of sl.items) ids.add(item.profileId);
     }
-  }
+    return ids;
+  }, [shortlists]);
+
+  // Live search while typing in Find Talent tab
+  React.useEffect(() => {
+    if (tab !== 'talent') return;
+    const timer = window.setTimeout(async () => {
+      const qs = new URLSearchParams({ limit: '24' });
+      if (searchQ.trim()) qs.set('q', searchQ.trim());
+      if (searchCategory) qs.set('category', searchCategory);
+      if (searchAvailability) qs.set('availability', searchAvailability);
+      if (searchTimezone.trim()) qs.set('timezone', searchTimezone.trim());
+      const res = await fetch(`${API_URL}/api/v1/talent?${qs.toString()}`);
+      if (res.ok) {
+        const td = (await res.json()) as { items: TalentItem[] };
+        setTalent(td.items);
+      }
+    }, 200);
+    return () => window.clearTimeout(timer);
+  }, [tab, searchQ, searchCategory, searchAvailability, searchTimezone]);
 
   async function createShortlist(e: React.FormEvent) {
     e.preventDefault();
@@ -240,6 +260,10 @@ export default function CompanyDashboardPage() {
   }
 
   async function saveToShortlist(profileId: string) {
+    if (savedProfileIds.has(profileId)) {
+      notify('Already saved in your shortlist.');
+      return;
+    }
     let targetId = shortlists[0]?.id;
     if (!targetId) {
       const createRes = await fetch(`${API_URL}/api/v1/company/shortlists`, {
@@ -488,14 +512,35 @@ export default function CompanyDashboardPage() {
                       <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                         <div>
                           <h2 className="text-lg font-bold">Suggested Approved Professionals</h2>
-                          <p className="text-xs text-[#4A5C75]">Free employer access — save to a shortlist or request an interview directly.</p>
+                          <p className="text-xs text-[#4A5C75]">Free employer access — save to a shortlist or schedule an interview directly.</p>
                         </div>
-                        <Button variant="secondary" size="sm" onClick={() => setTab('talent')}>
-                          View all talent
-                        </Button>
+                        <div className="flex gap-2">
+                          <Input
+                            value={overviewFilterQ}
+                            onChange={(e) => setOverviewFilterQ(e.target.value)}
+                            placeholder="Filter suggested..."
+                            className="h-9 w-44 text-xs"
+                          />
+                          <Button variant="secondary" size="sm" onClick={() => setTab('talent')}>
+                            View all talent
+                          </Button>
+                        </div>
                       </div>
                       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-                        {overview.suggestedProfiles.map((p) => (
+                        {overview.suggestedProfiles
+                          .filter((p) => {
+                            const needle = overviewFilterQ.trim().toLowerCase();
+                            if (!needle) return true;
+                            return (
+                              p.displayName.toLowerCase().includes(needle) ||
+                              (p.headline ?? '').toLowerCase().includes(needle) ||
+                              p.timezone.toLowerCase().includes(needle) ||
+                              p.skills.some((s) => s.skill.name.toLowerCase().includes(needle))
+                            );
+                          })
+                          .map((p) => {
+                            const isSaved = savedProfileIds.has(p.id);
+                            return (
                           <div key={p.id} className="flex flex-col justify-between rounded-xl border border-[#D9E1EC] bg-[#F5F7FA]/50 p-4">
                             <div>
                               <div className="flex items-center gap-2.5">
@@ -511,16 +556,23 @@ export default function CompanyDashboardPage() {
                             </div>
                             {overview.status === 'VERIFIED' ? (
                               <div className="mt-4 flex gap-2">
-                                <Button variant="secondary" size="sm" className="flex-1 text-xs" onClick={() => saveToShortlist(p.id)}>
-                                  <Bookmark className="h-3.5 w-3.5" /> Save
+                                <Button
+                                  variant={isSaved ? 'ghost' : 'secondary'}
+                                  size="sm"
+                                  className={`flex-1 text-xs ${isSaved ? 'border border-[#BBF7D0] bg-[#ECFDF3] text-[#166534] hover:bg-[#ECFDF3]' : ''}`}
+                                  onClick={() => saveToShortlist(p.id)}
+                                >
+                                  {isSaved ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Bookmark className="h-3.5 w-3.5" />}
+                                  {isSaved ? 'Saved' : 'Save'}
                                 </Button>
                                 <Button variant="primary" size="sm" className="flex-1 text-xs" onClick={() => setInterviewTarget(p)}>
-                                  Interview
+                                  Schedule Interview
                                 </Button>
                               </div>
                             ) : null}
                           </div>
-                        ))}
+                            );
+                          })}
                       </div>
                     </Card>
                   </>
@@ -528,14 +580,46 @@ export default function CompanyDashboardPage() {
 
                 {tab === 'talent' ? (
                   <Card className="space-y-5">
-                    <form onSubmit={searchTalent} className="flex flex-col gap-2 sm:flex-row">
-                      <Input value={searchQ} onChange={(e) => setSearchQ(e.target.value)} placeholder="Search role, skill, or keyword..." />
-                      <Button type="submit" variant="primary">
-                        <Search className="h-4 w-4" /> Search
-                      </Button>
-                    </form>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                      <div className="relative lg:col-span-2">
+                        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5D6F87]" />
+                        <Input
+                          value={searchQ}
+                          onChange={(e) => setSearchQ(e.target.value)}
+                          placeholder="Type to search instantly..."
+                          className="pl-9"
+                        />
+                      </div>
+                      <select
+                        value={searchCategory}
+                        onChange={(e) => setSearchCategory(e.target.value)}
+                        className="h-11 rounded-md border border-[#D9E1EC] bg-white px-3 text-sm"
+                      >
+                        <option value="">All categories</option>
+                        {LAUNCH_CATEGORIES.map((c) => (
+                          <option key={c.slug} value={c.slug}>{c.name}</option>
+                        ))}
+                      </select>
+                      <select
+                        value={searchAvailability}
+                        onChange={(e) => setSearchAvailability(e.target.value)}
+                        className="h-11 rounded-md border border-[#D9E1EC] bg-white px-3 text-sm"
+                      >
+                        <option value="">Any availability</option>
+                        <option value="AVAILABLE_NOW">Available now</option>
+                        <option value="AVAILABLE_SOON">Available soon</option>
+                        <option value="OPEN_TO_OFFERS">Open to offers</option>
+                      </select>
+                      <Input
+                        value={searchTimezone}
+                        onChange={(e) => setSearchTimezone(e.target.value)}
+                        placeholder="Time zone..."
+                      />
+                    </div>
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                      {talent.map((p) => (
+                      {talent.map((p) => {
+                        const isSaved = savedProfileIds.has(p.id);
+                        return (
                         <div key={p.id} className="flex flex-col justify-between rounded-xl border border-[#D9E1EC] p-4">
                           <div>
                             <div className="flex items-start justify-between gap-2">
@@ -558,18 +642,25 @@ export default function CompanyDashboardPage() {
                           </div>
                           {overview.status === 'VERIFIED' ? (
                             <div className="mt-4 flex gap-2 border-t border-[#EDF1F6] pt-3">
-                              <Button variant="secondary" size="sm" onClick={() => saveToShortlist(p.id)}>
-                                <Bookmark className="h-3.5 w-3.5" /> Save to Shortlist
+                              <Button
+                                variant={isSaved ? 'ghost' : 'secondary'}
+                                size="sm"
+                                className={isSaved ? 'border border-[#BBF7D0] bg-[#ECFDF3] text-[#166534] hover:bg-[#ECFDF3]' : ''}
+                                onClick={() => saveToShortlist(p.id)}
+                              >
+                                {isSaved ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Bookmark className="h-3.5 w-3.5" />}
+                                {isSaved ? 'Saved' : 'Save to Shortlist'}
                               </Button>
                               <Button variant="primary" size="sm" onClick={() => setInterviewTarget(p)}>
-                                Request Interview
+                                Schedule Interview
                               </Button>
                             </div>
                           ) : (
-                            <p className="mt-3 text-xs text-[#854D0E]">Verify your company to save or request interviews.</p>
+                            <p className="mt-3 text-xs text-[#854D0E]">Verify your company to save or schedule interviews.</p>
                           )}
                         </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </Card>
                 ) : null}
