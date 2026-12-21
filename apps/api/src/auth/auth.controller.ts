@@ -22,17 +22,18 @@ import { AuthService } from './auth.service';
 
 function setAuthCookies(res: Response, sessionToken: string, csrfToken: string, expiresAt: Date) {
   const secure = process.env.COOKIE_SECURE === 'true' || process.env.NODE_ENV === 'production';
+  const sameSite = process.env.COOKIE_SAMESITE === 'none' ? 'none' : 'lax';
   res.cookie(SESSION_COOKIE_NAME, sessionToken, {
     httpOnly: true,
-    secure,
-    sameSite: 'lax',
+    secure: sameSite === 'none' ? true : secure,
+    sameSite,
     expires: expiresAt,
     path: '/',
   });
   res.cookie(CSRF_COOKIE_NAME, csrfToken, {
     httpOnly: false,
-    secure,
-    sameSite: 'lax',
+    secure: sameSite === 'none' ? true : secure,
+    sameSite,
     expires: expiresAt,
     path: '/',
   });
