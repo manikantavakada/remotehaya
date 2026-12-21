@@ -117,6 +117,41 @@ export default async function TalentProfilePage({
           </Card>
         </Reveal>
 
+        {profile.experiences.length > 0 ? (
+          <Reveal delay={0.12}>
+            <Card className="space-y-3">
+              <h2 className="text-base font-bold text-[#17345C]">Work experience</h2>
+              <div className="space-y-3">
+                {profile.experiences.map((ex, idx) => (
+                  <div key={idx} className="rounded-lg border border-[#EDF1F6] p-3">
+                    <p className="text-sm font-semibold text-[#17345C]">{ex.title} · {ex.company}</p>
+                    <p className="text-xs text-[#5D6F87]">{ex.startDate.slice(0, 10)} — {ex.isCurrent ? 'Present' : ex.endDate?.slice(0, 10)}</p>
+                    {ex.description ? <p className="mt-1 text-xs leading-relaxed text-[#4A5C75]">{ex.description}</p> : null}
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </Reveal>
+        ) : null}
+
+        {profile.portfolioItems.length > 0 ? (
+          <Reveal delay={0.13}>
+            <Card className="space-y-3">
+              <h2 className="text-base font-bold text-[#17345C]">Portfolio &amp; work samples</h2>
+              <div className="space-y-2">
+                {profile.portfolioItems.map((pt, idx) => (
+                  <div key={idx} className="rounded-lg border border-[#EDF1F6] p-3">
+                    <a href={pt.url ?? '#'} target="_blank" rel="noreferrer" className="text-sm font-semibold text-[#1456B8] hover:underline">
+                      {pt.title} ↗
+                    </a>
+                    {pt.description ? <p className="mt-0.5 text-xs text-[#4A5C75]">{pt.description}</p> : null}
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </Reveal>
+        ) : null}
+
         <Reveal delay={0.14}>
           <Card className="space-y-3">
             <h2 className="text-base font-bold text-[#17345C]">Credentials &amp; verification</h2>

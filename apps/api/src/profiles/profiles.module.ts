@@ -2,16 +2,24 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   Module,
   NotFoundException,
+  Param,
   Patch,
   Post,
   UseGuards,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Prisma } from '@prisma/client';
-import { assertTransition, AvailabilityStatusSchema, PROFILE_TRANSITIONS } from '@remotehaya/shared';
+import {
+  assertTransition,
+  AvailabilityStatusSchema,
+  CURRENCY_CODE_SCHEMA,
+  PayPeriodSchema,
+  PROFILE_TRANSITIONS,
+} from '@remotehaya/shared';
 import { z } from 'zod';
 import { AuditService } from '../audit/audit.service';
 import { CurrentUser, Roles, type AuthenticatedUser } from '../auth/auth.decorators';
@@ -23,6 +31,10 @@ const UpdateProfileSchema = z.object({
   summary: z.string().trim().max(2500).optional(),
   yearsExperience: z.number().int().min(0).max(60).optional(),
   timezone: z.string().trim().min(1).max(64).optional(),
+  compAmountMinor: z.number().int().nonnegative().optional(),
+  compCurrency: CURRENCY_CODE_SCHEMA.optional(),
+  compPeriod: PayPeriodSchema.optional(),
+  compPublic: z.boolean().optional(),
 });
 
 const UpdateVisibilitySchema = z.object({
@@ -37,6 +49,39 @@ const UpdateAvailabilitySchema = z.object({
   noticePeriod: z.string().trim().max(80).optional(),
 });
 
+const AddExperienceSchema = z.object({
+  title: z.string().trim().min(2).max(140),
+  company: z.string().trim().min(2).max(140),
+  startDate: z.string().min(4).max(32),
+  endDate: z.string().max(32).optional().nullable(),
+  isCurrent: z.boolean().default(false),
+  description: z.string().trim().max(2000).optional(),
+});
+
+const AddCredentialSchema = z.object({
+  type: z.enum(['Education', 'Certification', 'License']),
+  title: z.string().trim().min(2).max(160),
+  issuer: z.string().trim().min(2).max(160),
+  issuedYear: z.number().int().min(1950).max(2035).optional(),
+});
+
+const AddPortfolioSchema = z.object({
+  title: z.string().trim().min(2).max(140),
+  description: z.string().trim().max(1000).optional(),
+  url: z.string().trim().url('Enter a valid URL starting with https://').max(400),
+});
+
+const AddSkillSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  yearsUsed: z.number().int().min(0).max(50).optional(),
+});
+
+const AddLanguageSchema = z.object({
+  code: z.string().trim().min(2).max(10).transform((v) => v.toLowerCase()),
+  name: z.string().trim().min(2).max(60),
+  proficiency: z.enum(['Native', 'Fluent', 'Conversational', 'Basic']),
+});
+
 @ApiTags('pro')
 @UseGuards(SessionAuthGuard, RolesGuard)
 @Roles('PROFESSIONAL')
@@ -47,6 +92,15 @@ export class ProfilesController {
     private readonly audit: AuditService,
   ) {}
 
+  private async getProfileIdOrThrow(userId: string): Promise<string> {
+    const profile = await this.prisma.professionalProfile.findUnique({
+      where: { userId },
+      select: { id: true },
+    });
+    if (!profile) throw new NotFoundException('Profile not found');
+    return profile.id;
+  }
+
   @Get('profile')
   async getOwnProfile(@CurrentUser() user: AuthenticatedUser) {
     const profile = await this.prisma.professionalProfile.findUnique({
@@ -55,9 +109,11 @@ export class ProfilesController {
         availability: true,
         primaryCategory: { select: { slug: true, name: true } },
         roles: { include: { role: { select: { slug: true, name: true } } } },
-        skills: { include: { skill: { select: { slug: true, name: true } } } },
+        skills: { include: { skill: { select: { id: true, slug: true, name: true } } } },
+        experiences: { orderBy: { startDate: 'desc' } },
+        portfolioItems: { orderBy: { createdAt: 'desc' } },
         credentials: { orderBy: { createdAt: 'desc' } },
-        languages: true,
+        languages: { orderBy: { name: 'asc' } },
         revisions: { where: { status: 'PENDING_REVIEW' }, orderBy: { createdAt: 'desc' }, take: 5 },
         employmentRecords: {
           include: { employer: { select: { companyName: true } } },
@@ -153,12 +209,145 @@ export class ProfilesController {
     return this.prisma.availability.upsert({
       where: { profileId: profile.id },
       update: parsed.data,
-      create: {
-        profileId: profile.id,
-        timezone: profile.timezone,
-        ...parsed.data,
+      create: { profileId: profile.id, timezone: profile.timezone, ...parsed.data },
+    });
+  }
+
+  // ---- Work Experience ----
+  @UseGuards(CsrfGuard)
+  @Post('experiences')
+  async addExperience(@CurrentUser() user: AuthenticatedUser, @Body() body: unknown) {
+    const parsed = AddExperienceSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    const profileId = await this.getProfileIdOrThrow(user.id);
+    return this.prisma.experience.create({
+      data: {
+        profileId,
+        title: parsed.data.title,
+        company: parsed.data.company,
+        startDate: new Date(parsed.data.startDate),
+        endDate: parsed.data.isCurrent || !parsed.data.endDate ? null : new Date(parsed.data.endDate),
+        isCurrent: parsed.data.isCurrent,
+        description: parsed.data.description,
+        isPublic: true,
       },
     });
+  }
+
+  @UseGuards(CsrfGuard)
+  @Delete('experiences/:id')
+  async removeExperience(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    const profileId = await this.getProfileIdOrThrow(user.id);
+    await this.prisma.experience.deleteMany({ where: { id, profileId } });
+    return { deleted: true };
+  }
+
+  // ---- Education / Schooling / Certifications ----
+  @UseGuards(CsrfGuard)
+  @Post('credentials')
+  async addCredential(@CurrentUser() user: AuthenticatedUser, @Body() body: unknown) {
+    const parsed = AddCredentialSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    const profileId = await this.getProfileIdOrThrow(user.id);
+    return this.prisma.credential.create({
+      data: {
+        profileId,
+        type: parsed.data.type,
+        title: parsed.data.title,
+        issuer: parsed.data.issuer,
+        issuedYear: parsed.data.issuedYear,
+        verificationStatus: 'SELF_DECLARED',
+        isPublic: true,
+      },
+    });
+  }
+
+  @UseGuards(CsrfGuard)
+  @Delete('credentials/:id')
+  async removeCredential(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    const profileId = await this.getProfileIdOrThrow(user.id);
+    await this.prisma.credential.deleteMany({ where: { id, profileId } });
+    return { deleted: true };
+  }
+
+  // ---- Portfolio & Resume URLs ----
+  @UseGuards(CsrfGuard)
+  @Post('portfolio')
+  async addPortfolio(@CurrentUser() user: AuthenticatedUser, @Body() body: unknown) {
+    const parsed = AddPortfolioSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    const profileId = await this.getProfileIdOrThrow(user.id);
+    return this.prisma.portfolioItem.create({
+      data: {
+        profileId,
+        title: parsed.data.title,
+        description: parsed.data.description,
+        url: parsed.data.url,
+        isPublic: true,
+      },
+    });
+  }
+
+  @UseGuards(CsrfGuard)
+  @Delete('portfolio/:id')
+  async removePortfolio(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    const profileId = await this.getProfileIdOrThrow(user.id);
+    await this.prisma.portfolioItem.deleteMany({ where: { id, profileId } });
+    return { deleted: true };
+  }
+
+  // ---- Skills ----
+  @UseGuards(CsrfGuard)
+  @Post('skills')
+  async addSkill(@CurrentUser() user: AuthenticatedUser, @Body() body: unknown) {
+    const parsed = AddSkillSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    const profileId = await this.getProfileIdOrThrow(user.id);
+    const slug = parsed.data.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    if (!slug) throw new BadRequestException('Invalid skill name');
+
+    const skill = await this.prisma.skill.upsert({
+      where: { slug },
+      update: {},
+      create: { slug, name: parsed.data.name },
+    });
+
+    return this.prisma.profileSkill.upsert({
+      where: { profileId_skillId: { profileId, skillId: skill.id } },
+      update: { yearsUsed: parsed.data.yearsUsed },
+      create: { profileId, skillId: skill.id, yearsUsed: parsed.data.yearsUsed },
+      include: { skill: true },
+    });
+  }
+
+  @UseGuards(CsrfGuard)
+  @Delete('skills/:skillId')
+  async removeSkill(@CurrentUser() user: AuthenticatedUser, @Param('skillId') skillId: string) {
+    const profileId = await this.getProfileIdOrThrow(user.id);
+    await this.prisma.profileSkill.deleteMany({ where: { profileId, skillId } });
+    return { deleted: true };
+  }
+
+  // ---- Languages ----
+  @UseGuards(CsrfGuard)
+  @Post('languages')
+  async addLanguage(@CurrentUser() user: AuthenticatedUser, @Body() body: unknown) {
+    const parsed = AddLanguageSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    const profileId = await this.getProfileIdOrThrow(user.id);
+    return this.prisma.language.upsert({
+      where: { profileId_code: { profileId, code: parsed.data.code } },
+      update: { name: parsed.data.name, proficiency: parsed.data.proficiency },
+      create: { profileId, ...parsed.data },
+    });
+  }
+
+  @UseGuards(CsrfGuard)
+  @Delete('languages/:id')
+  async removeLanguage(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    const profileId = await this.getProfileIdOrThrow(user.id);
+    await this.prisma.language.deleteMany({ where: { id, profileId } });
+    return { deleted: true };
   }
 }
 
