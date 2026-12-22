@@ -1,8 +1,12 @@
 import type { NextConfig } from 'next';
+import path from 'node:path';
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  basePath: process.env.ADMIN_BASE_PATH ?? '',
+  output: 'standalone',
+  outputFileTracingRoot: path.resolve(__dirname, '../..'),
   transpilePackages: ['@remotehaya/ui', '@remotehaya/shared'],
   async headers() {
     return [

@@ -2,8 +2,9 @@
   "name": "@remotehaya/api",
   "version": "0.1.0",
   "private": true,
+  "files": ["dist", "prisma"],
   "scripts": {
-    "build": "nest build",
+    "build": "prisma generate && nest build",
     "dev": "nest start --watch",
     "start": "node dist/main.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",

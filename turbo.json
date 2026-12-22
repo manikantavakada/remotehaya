@@ -1,8 +1,10 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "ui": "tui",
+  "globalDependencies": [".npmrc"],
   "globalEnv": [
     "NODE_ENV",
+    "ADMIN_BASE_PATH",
     "PAYMENTS_ENABLED",
     "ALLOWED_COUNTRIES",
     "NEXT_PUBLIC_API_URL",
