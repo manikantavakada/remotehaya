@@ -55,7 +55,7 @@ export class TalentController {
 
     if (q.category) where.primaryCategory = { slug: q.category };
     if (q.country) where.country = q.country.toUpperCase();
-    if (q.timezone) where.timezone = { contains: q.timezone, mode: 'insensitive' };
+    if (q.timezone) where.timezone = { contains: q.timezone };
     if (q.availability) where.availability = { status: q.availability };
     if (q.experienceMin !== undefined || q.experienceMax !== undefined) {
       where.yearsExperience = {
@@ -71,11 +71,11 @@ export class TalentController {
     }
     if (q.q) {
       where.OR = [
-        { displayName: { contains: q.q, mode: 'insensitive' } },
-        { headline: { contains: q.q, mode: 'insensitive' } },
-        { summary: { contains: q.q, mode: 'insensitive' } },
-        { skills: { some: { skill: { name: { contains: q.q, mode: 'insensitive' } } } } },
-        { roles: { some: { role: { name: { contains: q.q, mode: 'insensitive' } } } } },
+        { displayName: { contains: q.q } },
+        { headline: { contains: q.q } },
+        { summary: { contains: q.q } },
+        { skills: { some: { skill: { name: { contains: q.q } } } } },
+        { roles: { some: { role: { name: { contains: q.q } } } } },
       ];
     }
     if (q.compCurrency && q.compPeriod && (q.compMinMinor !== undefined || q.compMaxMinor !== undefined)) {

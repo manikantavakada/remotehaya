@@ -1,6 +1,6 @@
 # RemoteHaya Search & Ranking Specification
 
-RemoteHaya uses **PostgreSQL full-text search** paired with **`pg_trgm`** trigram matching to keep search fast, reliable, and free of external search infrastructure.
+RemoteHaya uses **MySQL (`utf8mb4_unicode_ci`)** indexed case-insensitive queries (switched from PostgreSQL `pg_trgm` for Hostinger managed Node.js + MySQL hosting).
 
 ## 1. Eligibility Gate (Non-Negotiable)
 

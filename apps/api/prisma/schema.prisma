@@ -1,12 +1,10 @@
 generator client {
-  provider        = "prisma-client-js"
-  previewFeatures = ["postgresqlExtensions"]
+  provider = "prisma-client-js"
 }
 
 datasource db {
-  provider   = "postgresql"
-  url        = env("DATABASE_URL")
-  extensions = [pg_trgm, pgcrypto]
+  provider = "mysql"
+  url      = env("DATABASE_URL")
 }
 
 // =============================================================================
@@ -156,17 +154,17 @@ enum ReportStatus {
 // =============================================================================
 
 model User {
-  id                  String     @id @default(uuid()) @db.Uuid
+  id                  String     @id @default(uuid()) @db.Char(36)
   email               String     @unique
   passwordHash        String
   role                UserRole
   status              UserStatus @default(ACTIVE)
-  emailVerifiedAt     DateTime?  @db.Timestamptz
+  emailVerifiedAt     DateTime?  @db.DateTime(3)
   mfaEnabled          Boolean    @default(false)
-  mfaSecretEncrypted  String?
-  lastLoginAt         DateTime?  @db.Timestamptz
-  createdAt           DateTime   @default(now()) @db.Timestamptz
-  updatedAt           DateTime   @updatedAt @db.Timestamptz
+  mfaSecretEncrypted  String? @db.Text
+  lastLoginAt         DateTime?  @db.DateTime(3)
+  createdAt           DateTime   @default(now()) @db.DateTime(3)
+  updatedAt           DateTime   @updatedAt @db.DateTime(3)
 
   sessions             Session[]
   professionalProfile  ProfessionalProfile?
@@ -186,15 +184,15 @@ model User {
 }
 
 model Session {
-  id            String    @id @default(uuid()) @db.Uuid
-  userId        String    @db.Uuid
+  id            String    @id @default(uuid()) @db.Char(36)
+  userId        String    @db.Char(36)
   tokenHash     String    @unique
   ipAddress     String?
-  userAgent     String?
-  expiresAt     DateTime  @db.Timestamptz
-  revokedAt     DateTime? @db.Timestamptz
-  rotatedFromId String?   @db.Uuid
-  createdAt     DateTime  @default(now()) @db.Timestamptz
+  userAgent     String? @db.Text
+  expiresAt     DateTime  @db.DateTime(3)
+  revokedAt     DateTime? @db.DateTime(3)
+  rotatedFromId String?   @db.Char(36)
+  createdAt     DateTime  @default(now()) @db.DateTime(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -206,26 +204,26 @@ model Session {
 // =============================================================================
 
 model Category {
-  id          String   @id @default(uuid()) @db.Uuid
+  id          String   @id @default(uuid()) @db.Char(36)
   slug        String   @unique
   name        String
-  description String?
+  description String? @db.Text
   sortOrder   Int      @default(0)
   isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now()) @db.Timestamptz
-  updatedAt   DateTime @updatedAt @db.Timestamptz
+  createdAt   DateTime @default(now()) @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @db.DateTime(3)
 
   roles    Role[]
   profiles ProfessionalProfile[]
 }
 
 model Role {
-  id         String   @id @default(uuid()) @db.Uuid
-  categoryId String   @db.Uuid
+  id         String   @id @default(uuid()) @db.Char(36)
+  categoryId String   @db.Char(36)
   slug       String   @unique
   name       String
   isActive   Boolean  @default(true)
-  createdAt  DateTime @default(now()) @db.Timestamptz
+  createdAt  DateTime @default(now()) @db.DateTime(3)
 
   category     Category      @relation(fields: [categoryId], references: [id])
   profileRoles ProfileRole[]
@@ -235,10 +233,10 @@ model Role {
 }
 
 model Skill {
-  id        String   @id @default(uuid()) @db.Uuid
+  id        String   @id @default(uuid()) @db.Char(36)
   slug      String   @unique
   name      String
-  createdAt DateTime @default(now()) @db.Timestamptz
+  createdAt DateTime @default(now()) @db.DateTime(3)
 
   profileSkills ProfileSkill[]
 }
@@ -248,20 +246,20 @@ model Skill {
 // =============================================================================
 
 model ProfessionalProfile {
-  id                  String        @id @default(uuid()) @db.Uuid
-  userId              String        @unique @db.Uuid
+  id                  String        @id @default(uuid()) @db.Char(36)
+  userId              String        @unique @db.Char(36)
   slug                String        @unique
   displayName         String
   firstName           String
   lastName            String
   headline            String?
-  summary             String?
-  primaryCategoryId   String?       @db.Uuid
+  summary             String? @db.Text
+  primaryCategoryId   String?       @db.Char(36)
   country             String        @db.Char(2)
   timezone            String
   yearsExperience     Int?
   avatarObjectKey     String?
-  avatarConsentedAt   DateTime?     @db.Timestamptz
+  avatarConsentedAt   DateTime?     @db.DateTime(3)
   compAmountMinor     Int?
   compCurrency        String?       @db.Char(3)
   compPeriod          PayPeriod?
@@ -269,15 +267,15 @@ model ProfessionalProfile {
   phonePrivate        String?
   addressPrivate      String?
   status              ProfileStatus @default(DRAFT)
-  statusReason        String?
+  statusReason        String? @db.Text
   isPublic            Boolean       @default(false)
   indexOptIn          Boolean       @default(false)
   approvedSnapshot    Json?
-  approvedAt          DateTime?     @db.Timestamptz
-  submittedAt         DateTime?     @db.Timestamptz
+  approvedAt          DateTime?     @db.DateTime(3)
+  submittedAt         DateTime?     @db.DateTime(3)
   profileViews        Int           @default(0)
-  createdAt           DateTime      @default(now()) @db.Timestamptz
-  updatedAt           DateTime      @updatedAt @db.Timestamptz
+  createdAt           DateTime      @default(now()) @db.DateTime(3)
+  updatedAt           DateTime      @updatedAt @db.DateTime(3)
 
   user                  User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
   primaryCategory       Category?              @relation(fields: [primaryCategoryId], references: [id])
@@ -304,13 +302,13 @@ model ProfessionalProfile {
 }
 
 model ProfileRevision {
-  id             String         @id @default(uuid()) @db.Uuid
-  profileId      String         @db.Uuid
+  id             String         @id @default(uuid()) @db.Char(36)
+  profileId      String         @db.Char(36)
   payload        Json
   status         RevisionStatus @default(PENDING_REVIEW)
-  reviewerReason String?
-  createdAt      DateTime       @default(now()) @db.Timestamptz
-  reviewedAt     DateTime?      @db.Timestamptz
+  reviewerReason String? @db.Text
+  createdAt      DateTime       @default(now()) @db.DateTime(3)
+  reviewedAt     DateTime?      @db.DateTime(3)
 
   profile ProfessionalProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
 
@@ -318,13 +316,13 @@ model ProfileRevision {
 }
 
 model ProfileRole {
-  id                 String   @id @default(uuid()) @db.Uuid
-  profileId          String   @db.Uuid
-  roleId             String   @db.Uuid
+  id                 String   @id @default(uuid()) @db.Char(36)
+  profileId          String   @db.Char(36)
+  roleId             String   @db.Char(36)
   isPrimary          Boolean  @default(false)
   backedByAssessment Boolean  @default(false)
-  evidenceNote       String?
-  createdAt          DateTime @default(now()) @db.Timestamptz
+  evidenceNote       String? @db.Text
+  createdAt          DateTime @default(now()) @db.DateTime(3)
 
   profile ProfessionalProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
   role    Role                @relation(fields: [roleId], references: [id])
@@ -333,11 +331,11 @@ model ProfileRole {
 }
 
 model ProfileSkill {
-  id        String   @id @default(uuid()) @db.Uuid
-  profileId String   @db.Uuid
-  skillId   String   @db.Uuid
+  id        String   @id @default(uuid()) @db.Char(36)
+  profileId String   @db.Char(36)
+  skillId   String   @db.Char(36)
   yearsUsed Int?
-  createdAt DateTime @default(now()) @db.Timestamptz
+  createdAt DateTime @default(now()) @db.DateTime(3)
 
   profile ProfessionalProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
   skill   Skill               @relation(fields: [skillId], references: [id])
@@ -346,16 +344,16 @@ model ProfileSkill {
 }
 
 model Experience {
-  id          String    @id @default(uuid()) @db.Uuid
-  profileId   String    @db.Uuid
+  id          String    @id @default(uuid()) @db.Char(36)
+  profileId   String    @db.Char(36)
   title       String
   company     String
   startDate   DateTime  @db.Date
   endDate     DateTime? @db.Date
   isCurrent   Boolean   @default(false)
-  description String?
+  description String? @db.Text
   isPublic    Boolean   @default(true)
-  createdAt   DateTime  @default(now()) @db.Timestamptz
+  createdAt   DateTime  @default(now()) @db.DateTime(3)
 
   profile ProfessionalProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
 
@@ -363,14 +361,14 @@ model Experience {
 }
 
 model PortfolioItem {
-  id          String   @id @default(uuid()) @db.Uuid
-  profileId   String   @db.Uuid
+  id          String   @id @default(uuid()) @db.Char(36)
+  profileId   String   @db.Char(36)
   title       String
-  description String?
+  description String? @db.Text
   url         String?
   objectKey   String?
   isPublic    Boolean  @default(true)
-  createdAt   DateTime @default(now()) @db.Timestamptz
+  createdAt   DateTime @default(now()) @db.DateTime(3)
 
   profile ProfessionalProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
 
@@ -378,8 +376,8 @@ model PortfolioItem {
 }
 
 model Credential {
-  id                 String                 @id @default(uuid()) @db.Uuid
-  profileId          String                 @db.Uuid
+  id                 String                 @id @default(uuid()) @db.Char(36)
+  profileId          String                 @db.Char(36)
   type               String
   title              String
   issuer             String
@@ -387,7 +385,7 @@ model Credential {
   verificationStatus CredentialVerification @default(SELF_DECLARED)
   evidenceObjectKey  String?
   isPublic           Boolean                @default(true)
-  createdAt          DateTime               @default(now()) @db.Timestamptz
+  createdAt          DateTime               @default(now()) @db.DateTime(3)
 
   profile ProfessionalProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
 
@@ -395,8 +393,8 @@ model Credential {
 }
 
 model Language {
-  id          String @id @default(uuid()) @db.Uuid
-  profileId   String @db.Uuid
+  id          String @id @default(uuid()) @db.Char(36)
+  profileId   String @db.Char(36)
   code        String
   name        String
   proficiency String
@@ -407,14 +405,14 @@ model Language {
 }
 
 model Availability {
-  id           String             @id @default(uuid()) @db.Uuid
-  profileId    String             @unique @db.Uuid
+  id           String             @id @default(uuid()) @db.Char(36)
+  profileId    String             @unique @db.Char(36)
   status       AvailabilityStatus @default(AVAILABLE_NOW)
   hoursPerWeek Int?
   timezone     String
   workingHours String?
   noticePeriod String?
-  updatedAt    DateTime           @updatedAt @db.Timestamptz
+  updatedAt    DateTime           @updatedAt @db.DateTime(3)
 
   profile ProfessionalProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
 }
@@ -424,15 +422,15 @@ model Availability {
 // =============================================================================
 
 model Assessment {
-  id          String   @id @default(uuid()) @db.Uuid
-  roleId      String   @db.Uuid
+  id          String   @id @default(uuid()) @db.Char(36)
+  roleId      String   @db.Char(36)
   title       String
-  description String?
+  description String? @db.Text
   schemaJson  Json
   version     Int      @default(1)
   isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now()) @db.Timestamptz
-  updatedAt   DateTime @updatedAt @db.Timestamptz
+  createdAt   DateTime @default(now()) @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @db.DateTime(3)
 
   role        Role                   @relation(fields: [roleId], references: [id])
   submissions AssessmentSubmission[]
@@ -441,17 +439,17 @@ model Assessment {
 }
 
 model AssessmentSubmission {
-  id            String           @id @default(uuid()) @db.Uuid
-  assessmentId  String           @db.Uuid
-  profileId     String           @db.Uuid
+  id            String           @id @default(uuid()) @db.Char(36)
+  assessmentId  String           @db.Char(36)
+  profileId     String           @db.Char(36)
   answersJson   Json
   fileObjectKey String?
   status        AssessmentStatus @default(NOT_STARTED)
-  reviewerNotes String?
-  submittedAt   DateTime?        @db.Timestamptz
-  reviewedAt    DateTime?        @db.Timestamptz
-  createdAt     DateTime         @default(now()) @db.Timestamptz
-  updatedAt     DateTime         @updatedAt @db.Timestamptz
+  reviewerNotes String? @db.Text
+  submittedAt   DateTime?        @db.DateTime(3)
+  reviewedAt    DateTime?        @db.DateTime(3)
+  createdAt     DateTime         @default(now()) @db.DateTime(3)
+  updatedAt     DateTime         @updatedAt @db.DateTime(3)
 
   assessment Assessment          @relation(fields: [assessmentId], references: [id])
   profile    ProfessionalProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
@@ -461,13 +459,13 @@ model AssessmentSubmission {
 }
 
 model Review {
-  id         String         @id @default(uuid()) @db.Uuid
-  profileId  String         @db.Uuid
-  reviewerId String         @db.Uuid
+  id         String         @id @default(uuid()) @db.Char(36)
+  profileId  String         @db.Char(36)
+  reviewerId String         @db.Char(36)
   decision   ReviewDecision
-  reason     String
+  reason     String @db.Text
   diffJson   Json?
-  createdAt  DateTime       @default(now()) @db.Timestamptz
+  createdAt  DateTime       @default(now()) @db.DateTime(3)
 
   profile  ProfessionalProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
   reviewer User                @relation("ReviewAuthor", fields: [reviewerId], references: [id])
@@ -480,8 +478,8 @@ model Review {
 // =============================================================================
 
 model EmployerAccount {
-  id                  String         @id @default(uuid()) @db.Uuid
-  userId              String         @unique @db.Uuid
+  id                  String         @id @default(uuid()) @db.Char(36)
+  userId              String         @unique @db.Char(36)
   companyName         String
   website             String
   registrationCountry String         @db.Char(2)
@@ -489,12 +487,12 @@ model EmployerAccount {
   representativeName  String
   representativeRole  String
   industry            String
-  description         String
+  description         String @db.Text
   status              EmployerStatus @default(PENDING)
-  statusReason        String?
-  verifiedAt          DateTime?      @db.Timestamptz
-  createdAt           DateTime       @default(now()) @db.Timestamptz
-  updatedAt           DateTime       @updatedAt @db.Timestamptz
+  statusReason        String? @db.Text
+  verifiedAt          DateTime?      @db.DateTime(3)
+  createdAt           DateTime       @default(now()) @db.DateTime(3)
+  updatedAt           DateTime       @updatedAt @db.DateTime(3)
 
   user                  User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
   verificationDocuments VerificationDocument[]
@@ -507,15 +505,15 @@ model EmployerAccount {
 }
 
 model VerificationDocument {
-  id          String    @id @default(uuid()) @db.Uuid
-  employerId  String    @db.Uuid
+  id          String    @id @default(uuid()) @db.Char(36)
+  employerId  String    @db.Char(36)
   docType     String
   objectKey   String    @unique
   mimeType    String
   sizeBytes   Int
   scanStatus  String    @default("PENDING")
-  uploadedAt  DateTime  @default(now()) @db.Timestamptz
-  retainUntil DateTime? @db.Timestamptz
+  uploadedAt  DateTime  @default(now()) @db.DateTime(3)
+  retainUntil DateTime? @db.DateTime(3)
 
   employer EmployerAccount @relation(fields: [employerId], references: [id], onDelete: Cascade)
 
@@ -523,11 +521,11 @@ model VerificationDocument {
 }
 
 model Shortlist {
-  id         String   @id @default(uuid()) @db.Uuid
-  employerId String   @db.Uuid
+  id         String   @id @default(uuid()) @db.Char(36)
+  employerId String   @db.Char(36)
   name       String
-  createdAt  DateTime @default(now()) @db.Timestamptz
-  updatedAt  DateTime @updatedAt @db.Timestamptz
+  createdAt  DateTime @default(now()) @db.DateTime(3)
+  updatedAt  DateTime @updatedAt @db.DateTime(3)
 
   employer EmployerAccount @relation(fields: [employerId], references: [id], onDelete: Cascade)
   items    ShortlistItem[]
@@ -536,11 +534,11 @@ model Shortlist {
 }
 
 model ShortlistItem {
-  id          String   @id @default(uuid()) @db.Uuid
-  shortlistId String   @db.Uuid
-  profileId   String   @db.Uuid
-  note        String?
-  createdAt   DateTime @default(now()) @db.Timestamptz
+  id          String   @id @default(uuid()) @db.Char(36)
+  shortlistId String   @db.Char(36)
+  profileId   String   @db.Char(36)
+  note        String? @db.Text
+  createdAt   DateTime @default(now()) @db.DateTime(3)
 
   shortlist Shortlist           @relation(fields: [shortlistId], references: [id], onDelete: Cascade)
   profile   ProfessionalProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
@@ -549,20 +547,20 @@ model ShortlistItem {
 }
 
 model InterviewRequest {
-  id                   String          @id @default(uuid()) @db.Uuid
-  employerId           String          @db.Uuid
-  profileId            String          @db.Uuid
-  startsAtUtc          DateTime        @db.Timestamptz
-  endsAtUtc            DateTime        @db.Timestamptz
+  id                   String          @id @default(uuid()) @db.Char(36)
+  employerId           String          @db.Char(36)
+  profileId            String          @db.Char(36)
+  startsAtUtc          DateTime        @db.DateTime(3)
+  endsAtUtc            DateTime        @db.DateTime(3)
   durationMinutes      Int
   employerTimezone     String
   professionalTimezone String
   format               InterviewFormat
-  message              String?
+  message              String? @db.Text
   status               InterviewStatus @default(PENDING)
   outcomeNote          String?
-  createdAt            DateTime        @default(now()) @db.Timestamptz
-  updatedAt            DateTime        @updatedAt @db.Timestamptz
+  createdAt            DateTime        @default(now()) @db.DateTime(3)
+  updatedAt            DateTime        @updatedAt @db.DateTime(3)
 
   employer EmployerAccount     @relation(fields: [employerId], references: [id], onDelete: Cascade)
   profile  ProfessionalProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
@@ -574,13 +572,13 @@ model InterviewRequest {
 
 // Append-only history table
 model InterviewEvent {
-  id          String          @id @default(uuid()) @db.Uuid
-  interviewId String          @db.Uuid
+  id          String          @id @default(uuid()) @db.Char(36)
+  interviewId String          @db.Char(36)
   fromStatus  InterviewStatus?
   toStatus    InterviewStatus
-  actorUserId String          @db.Uuid
-  note        String?
-  createdAt   DateTime        @default(now()) @db.Timestamptz
+  actorUserId String          @db.Char(36)
+  note        String? @db.Text
+  createdAt   DateTime        @default(now()) @db.DateTime(3)
 
   interview InterviewRequest @relation(fields: [interviewId], references: [id], onDelete: Cascade)
 
@@ -588,13 +586,13 @@ model InterviewEvent {
 }
 
 model PipelineEntry {
-  id         String        @id @default(uuid()) @db.Uuid
-  employerId String        @db.Uuid
-  profileId  String        @db.Uuid
+  id         String        @id @default(uuid()) @db.Char(36)
+  employerId String        @db.Char(36)
+  profileId  String        @db.Char(36)
   stage      PipelineStage @default(DISCOVERED)
-  note       String?
-  updatedAt  DateTime      @updatedAt @db.Timestamptz
-  createdAt  DateTime      @default(now()) @db.Timestamptz
+  note       String? @db.Text
+  updatedAt  DateTime      @updatedAt @db.DateTime(3)
+  createdAt  DateTime      @default(now()) @db.DateTime(3)
 
   employer EmployerAccount     @relation(fields: [employerId], references: [id], onDelete: Cascade)
   profile  ProfessionalProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
@@ -604,9 +602,9 @@ model PipelineEntry {
 }
 
 model EmploymentRecord {
-  id                 String           @id @default(uuid()) @db.Uuid
-  employerId         String           @db.Uuid
-  profileId          String           @db.Uuid
+  id                 String           @id @default(uuid()) @db.Char(36)
+  employerId         String           @db.Char(36)
+  profileId          String           @db.Char(36)
   roleTitle          String
   status             EmploymentStatus @default(ACTIVE)
   startedAt          DateTime         @db.Date
@@ -614,9 +612,9 @@ model EmploymentRecord {
   compAmountMinor    Int?
   compCurrency       String?          @db.Char(3)
   compPeriod         PayPeriod?
-  outcomeSummary     String?
-  createdAt          DateTime         @default(now()) @db.Timestamptz
-  updatedAt          DateTime         @updatedAt @db.Timestamptz
+  outcomeSummary     String? @db.Text
+  createdAt          DateTime         @default(now()) @db.DateTime(3)
+  updatedAt          DateTime         @updatedAt @db.DateTime(3)
 
   employer EmployerAccount     @relation(fields: [employerId], references: [id])
   profile  ProfessionalProfile @relation(fields: [profileId], references: [id])
@@ -630,25 +628,25 @@ model EmploymentRecord {
 // =============================================================================
 
 model MembershipTermsVersion {
-  id          String    @id @default(uuid()) @db.Uuid
+  id          String    @id @default(uuid()) @db.Char(36)
   version     String    @unique
   title       String
-  bodyHtml    String
+  bodyHtml    String @db.Text
   isDraft     Boolean   @default(true)
-  publishedAt DateTime? @db.Timestamptz
-  createdAt   DateTime  @default(now()) @db.Timestamptz
+  publishedAt DateTime? @db.DateTime(3)
+  createdAt   DateTime  @default(now()) @db.DateTime(3)
 
   acceptances TermsAcceptance[]
 }
 
 // Immutable acceptance record
 model TermsAcceptance {
-  id             String   @id @default(uuid()) @db.Uuid
-  userId         String   @db.Uuid
-  termsVersionId String   @db.Uuid
+  id             String   @id @default(uuid()) @db.Char(36)
+  userId         String   @db.Char(36)
+  termsVersionId String   @db.Char(36)
   ipAddress      String?
-  userAgent      String?
-  acceptedAt     DateTime @default(now()) @db.Timestamptz
+  userAgent      String? @db.Text
+  acceptedAt     DateTime @default(now()) @db.DateTime(3)
 
   user         User                   @relation(fields: [userId], references: [id])
   termsVersion MembershipTermsVersion @relation(fields: [termsVersionId], references: [id])
@@ -657,33 +655,33 @@ model TermsAcceptance {
 }
 
 model FeeRule {
-  id            String    @id @default(uuid()) @db.Uuid
+  id            String    @id @default(uuid()) @db.Char(36)
   version       String    @unique
   rateBps       Int
   feeBase       String
   triggerEvent  String
   isActive      Boolean   @default(false)
-  effectiveFrom DateTime? @db.Timestamptz
+  effectiveFrom DateTime? @db.DateTime(3)
   notes         String?
-  createdAt     DateTime  @default(now()) @db.Timestamptz
+  createdAt     DateTime  @default(now()) @db.DateTime(3)
 
   ledgerEntries FeeLedgerEntry[]
 }
 
 // Append-only ledger; adjustments require second approver (requestedById != approvedById)
 model FeeLedgerEntry {
-  id            String          @id @default(uuid()) @db.Uuid
-  profileId     String          @db.Uuid
-  feeRuleId     String          @db.Uuid
+  id            String          @id @default(uuid()) @db.Char(36)
+  profileId     String          @db.Char(36)
+  feeRuleId     String          @db.Char(36)
   entryType     LedgerEntryType
   basisMinor    Int
   feeMinor      Int
   currency      String          @db.Char(3)
   status        PaymentStatus   @default(PENDING)
-  reason        String
-  requestedById String          @db.Uuid
-  approvedById  String?         @db.Uuid
-  createdAt     DateTime        @default(now()) @db.Timestamptz
+  reason        String @db.Text
+  requestedById String          @db.Char(36)
+  approvedById  String?         @db.Char(36)
+  createdAt     DateTime        @default(now()) @db.DateTime(3)
 
   profile     ProfessionalProfile @relation(fields: [profileId], references: [id])
   feeRule     FeeRule             @relation(fields: [feeRuleId], references: [id])
@@ -694,8 +692,8 @@ model FeeLedgerEntry {
 }
 
 model Statement {
-  id              String   @id @default(uuid()) @db.Uuid
-  profileId       String   @db.Uuid
+  id              String   @id @default(uuid()) @db.Char(36)
+  profileId       String   @db.Char(36)
   periodStart     DateTime @db.Date
   periodEnd       DateTime @db.Date
   basisMinor      Int
@@ -704,7 +702,7 @@ model Statement {
   deductionsMinor Int      @default(0)
   netMinor        Int
   currency        String   @db.Char(3)
-  createdAt       DateTime @default(now()) @db.Timestamptz
+  createdAt       DateTime @default(now()) @db.DateTime(3)
 
   profile ProfessionalProfile @relation(fields: [profileId], references: [id])
 
@@ -716,14 +714,14 @@ model Statement {
 // =============================================================================
 
 model Notification {
-  id        String    @id @default(uuid()) @db.Uuid
-  userId    String    @db.Uuid
+  id        String    @id @default(uuid()) @db.Char(36)
+  userId    String    @db.Char(36)
   type      String
   title     String
-  body      String
+  body      String @db.Text
   linkUrl   String?
-  readAt    DateTime? @db.Timestamptz
-  createdAt DateTime  @default(now()) @db.Timestamptz
+  readAt    DateTime? @db.DateTime(3)
+  createdAt DateTime  @default(now()) @db.DateTime(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -731,15 +729,15 @@ model Notification {
 }
 
 model EmailLog {
-  id         String              @id @default(uuid()) @db.Uuid
-  userId     String?             @db.Uuid
+  id         String              @id @default(uuid()) @db.Char(36)
+  userId     String?             @db.Char(36)
   template   String
   toEmail    String
   status     EmailDeliveryStatus @default(QUEUED)
   providerId String?
-  error      String?
-  createdAt  DateTime            @default(now()) @db.Timestamptz
-  sentAt     DateTime?           @db.Timestamptz
+  error      String? @db.Text
+  createdAt  DateTime            @default(now()) @db.DateTime(3)
+  sentAt     DateTime?           @db.DateTime(3)
 
   user User? @relation(fields: [userId], references: [id])
 
@@ -747,14 +745,14 @@ model EmailLog {
 }
 
 model SupportCase {
-  id           String            @id @default(uuid()) @db.Uuid
-  requesterId  String            @db.Uuid
-  assignedToId String?           @db.Uuid
+  id           String            @id @default(uuid()) @db.Char(36)
+  requesterId  String            @db.Char(36)
+  assignedToId String?           @db.Char(36)
   subject      String
-  description  String
+  description  String @db.Text
   status       SupportCaseStatus @default(OPEN)
-  createdAt    DateTime          @default(now()) @db.Timestamptz
-  updatedAt    DateTime          @updatedAt @db.Timestamptz
+  createdAt    DateTime          @default(now()) @db.DateTime(3)
+  updatedAt    DateTime          @updatedAt @db.DateTime(3)
 
   requester  User  @relation("SupportRequester", fields: [requesterId], references: [id])
   assignedTo User? @relation("SupportAssignee", fields: [assignedToId], references: [id])
@@ -764,15 +762,15 @@ model SupportCase {
 }
 
 model Report {
-  id          String       @id @default(uuid()) @db.Uuid
-  filerId     String?      @db.Uuid
+  id          String       @id @default(uuid()) @db.Char(36)
+  filerId     String?      @db.Char(36)
   targetType  String
   targetId    String
-  reason      String
-  details     String?
+  reason      String @db.Text
+  details     String? @db.Text
   status      ReportStatus @default(OPEN)
-  createdAt   DateTime     @default(now()) @db.Timestamptz
-  updatedAt   DateTime     @updatedAt @db.Timestamptz
+  createdAt   DateTime     @default(now()) @db.DateTime(3)
+  updatedAt   DateTime     @updatedAt @db.DateTime(3)
 
   filer User? @relation("ReportFiler", fields: [filerId], references: [id])
 
@@ -781,15 +779,15 @@ model Report {
 
 // Append-only audit log
 model AuditLog {
-  id          String   @id @default(uuid()) @db.Uuid
-  actorUserId String?  @db.Uuid
+  id          String   @id @default(uuid()) @db.Char(36)
+  actorUserId String?  @db.Char(36)
   action      String
   entityType  String
   entityId    String
-  reason      String?
+  reason      String? @db.Text
   metadata    Json?
   ipAddress   String?
-  createdAt   DateTime @default(now()) @db.Timestamptz
+  createdAt   DateTime @default(now()) @db.DateTime(3)
 
   actor User? @relation("AuditActor", fields: [actorUserId], references: [id])
 
@@ -800,6 +798,6 @@ model AuditLog {
 model FeatureFlag {
   key         String   @id
   enabled     Boolean  @default(false)
-  description String?
-  updatedAt   DateTime @updatedAt @db.Timestamptz
+  description String? @db.Text
+  updatedAt   DateTime @updatedAt @db.DateTime(3)
 }
