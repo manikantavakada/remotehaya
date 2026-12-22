@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { SESSION_PORTAL_HEADER, sessionPortalForPath } from '@remotehaya/shared';
 import { BrandLogo, buttonVariants } from '@remotehaya/ui';
 import { LayoutDashboard, Menu, X } from 'lucide-react';
 
@@ -32,20 +33,28 @@ export function SiteHeader() {
 
   useEffect(() => {
     let active = true;
-    fetch(`${API_URL}/api/v1/auth/me`, { credentials: 'include' })
+    const portal = sessionPortalForPath(pathname);
+    fetch(`${API_URL}/api/v1/auth/me`, {
+      credentials: 'include',
+      cache: 'no-store',
+      headers: portal ? { [SESSION_PORTAL_HEADER]: portal } : undefined,
+    })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { email?: string; role?: string } | null) => {
         if (active && data?.email && data.role) {
           setSession({ email: data.email, role: data.role });
+        } else if (active) {
+          setSession(null);
         }
       })
       .catch(() => undefined);
     return () => {
       active = false;
     };
-  }, []);
+  }, [pathname]);
 
-  const dashboardHref = session?.role === 'EMPLOYER' ? '/company' : '/pro';
+  const dashboardHref = session?.role === 'EMPLOYER' ? '/company'
+    : session?.role === 'ADMIN' || session?.role === 'SUPPORT' ? '/admin' : '/pro';
 
   return (
     <>

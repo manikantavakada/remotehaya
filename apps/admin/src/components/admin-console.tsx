@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { createPortalFetch, portalCsrfToken } from '@remotehaya/shared';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Badge, BrandLogo, Button, Card, Input } from '@remotehaya/ui';
 import {
@@ -29,10 +30,10 @@ import {
 } from 'lucide-react';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
+const apiFetch = createPortalFetch('staff');
 
 function getCsrf(): string {
-  const m = document.cookie.match(/(?:^|; )rh_csrf=([^;]+)/);
-  return m?.[1] ? decodeURIComponent(m[1]) : '';
+  return portalCsrfToken(document.cookie, 'staff');
 }
 
 interface StaffUser {
@@ -99,12 +100,12 @@ export function AdminConsole() {
   const [selectedEmployer, setSelectedEmployer] = React.useState<any | null>(null);
 
   async function openProfileDetail(id: string) {
-    const res = await fetch(`${API_URL}/api/v1/admin/profiles/${id}`, { credentials: 'include' });
+    const res = await apiFetch(`${API_URL}/api/v1/admin/profiles/${id}`, { credentials: 'include' });
     if (res.ok) setSelectedProfile(await res.json());
   }
 
   async function openEmployerDetail(id: string) {
-    const res = await fetch(`${API_URL}/api/v1/admin/employers/${id}`, { credentials: 'include' });
+    const res = await apiFetch(`${API_URL}/api/v1/admin/employers/${id}`, { credentials: 'include' });
     if (res.ok) setSelectedEmployer(await res.json());
   }
 
@@ -127,25 +128,25 @@ export function AdminConsole() {
   const loadData = React.useCallback(async (u: StaffUser) => {
     if (!u.mfaEnabled) return;
     const [ovRes, caseRes] = await Promise.all([
-      fetch(`${API_URL}/api/v1/admin/overview`, { credentials: 'include' }),
-      fetch(`${API_URL}/api/v1/admin/support-cases`, { credentials: 'include' }),
+      apiFetch(`${API_URL}/api/v1/admin/overview`, { credentials: 'include' }),
+      apiFetch(`${API_URL}/api/v1/admin/support-cases`, { credentials: 'include' }),
     ]);
     if (ovRes.ok) setOverview((await ovRes.json()) as Record<string, number | string>);
     if (caseRes.ok) setCases(await caseRes.json());
 
     if (u.role === 'ADMIN') {
       const [p, e, c, a, iv, emp, f, r, s, us, au] = await Promise.all([
-        fetch(`${API_URL}/api/v1/admin/profiles`, { credentials: 'include' }),
-        fetch(`${API_URL}/api/v1/admin/employers`, { credentials: 'include' }),
-        fetch(`${API_URL}/api/v1/admin/categories`, { credentials: 'include' }),
-        fetch(`${API_URL}/api/v1/admin/assessments`, { credentials: 'include' }),
-        fetch(`${API_URL}/api/v1/admin/interviews`, { credentials: 'include' }),
-        fetch(`${API_URL}/api/v1/admin/employment`, { credentials: 'include' }),
-        fetch(`${API_URL}/api/v1/admin/fees`, { credentials: 'include' }),
-        fetch(`${API_URL}/api/v1/admin/reports`, { credentials: 'include' }),
-        fetch(`${API_URL}/api/v1/admin/staff`, { credentials: 'include' }),
-        fetch(`${API_URL}/api/v1/admin/users`, { credentials: 'include' }),
-        fetch(`${API_URL}/api/v1/admin/audit`, { credentials: 'include' }),
+        apiFetch(`${API_URL}/api/v1/admin/profiles`, { credentials: 'include' }),
+        apiFetch(`${API_URL}/api/v1/admin/employers`, { credentials: 'include' }),
+        apiFetch(`${API_URL}/api/v1/admin/categories`, { credentials: 'include' }),
+        apiFetch(`${API_URL}/api/v1/admin/assessments`, { credentials: 'include' }),
+        apiFetch(`${API_URL}/api/v1/admin/interviews`, { credentials: 'include' }),
+        apiFetch(`${API_URL}/api/v1/admin/employment`, { credentials: 'include' }),
+        apiFetch(`${API_URL}/api/v1/admin/fees`, { credentials: 'include' }),
+        apiFetch(`${API_URL}/api/v1/admin/reports`, { credentials: 'include' }),
+        apiFetch(`${API_URL}/api/v1/admin/staff`, { credentials: 'include' }),
+        apiFetch(`${API_URL}/api/v1/admin/users`, { credentials: 'include' }),
+        apiFetch(`${API_URL}/api/v1/admin/audit`, { credentials: 'include' }),
       ]);
       if (p.ok) setProfiles(await p.json());
       if (e.ok) setEmployers(await e.json());
@@ -163,7 +164,7 @@ export function AdminConsole() {
 
   React.useEffect(() => {
     let active = true;
-    fetch(`${API_URL}/api/v1/auth/me`, { credentials: 'include' })
+    apiFetch(`${API_URL}/api/v1/auth/me`, { credentials: 'include' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: StaffUser | null) => {
         if (!active) return;
@@ -181,7 +182,7 @@ export function AdminConsole() {
   }, [loadData]);
 
   async function adminMutate(path: string, method: string, body: unknown, okMsg: string) {
-    const res = await fetch(`${API_URL}${path}`, {
+    const res = await apiFetch(`${API_URL}${path}`, {
       method,
       credentials: 'include',
       headers: { 'Content-Type': 'application/json', 'x-csrf-token': getCsrf() },
@@ -202,7 +203,7 @@ export function AdminConsole() {
     setAuthError('');
     setSigningIn(true);
     try {
-      const res = await fetch(`${API_URL}/api/v1/auth/sign-in`, {
+      const res = await apiFetch(`${API_URL}/api/v1/auth/sign-in`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -224,7 +225,7 @@ export function AdminConsole() {
 
   async function startMfaSetup() {
     setMfaError('');
-    const res = await fetch(`${API_URL}/api/v1/auth/mfa/setup`, {
+    const res = await apiFetch(`${API_URL}/api/v1/auth/mfa/setup`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'x-csrf-token': getCsrf() },
@@ -241,7 +242,7 @@ export function AdminConsole() {
   async function confirmMfa(e: React.FormEvent) {
     e.preventDefault();
     setMfaError('');
-    const res = await fetch(`${API_URL}/api/v1/auth/mfa/confirm`, {
+    const res = await apiFetch(`${API_URL}/api/v1/auth/mfa/confirm`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json', 'x-csrf-token': getCsrf() },
@@ -258,7 +259,7 @@ export function AdminConsole() {
   }
 
   async function signOut() {
-    await fetch(`${API_URL}/api/v1/auth/sign-out`, {
+    await apiFetch(`${API_URL}/api/v1/auth/sign-out`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'x-csrf-token': getCsrf() },

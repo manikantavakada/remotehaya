@@ -8,12 +8,19 @@ import {
 import { Reflector } from '@nestjs/core';
 import type { UserRole } from '@prisma/client';
 import type { Request } from 'express';
+import {
+  LEGACY_CSRF_COOKIE,
+  LEGACY_SESSION_COOKIE,
+  SESSION_PORTAL_HEADER,
+  selectPortalSession,
+  sessionPortalForRole,
+} from '@remotehaya/shared';
 import { CryptoService } from '../crypto/crypto.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthenticatedUser, IS_PUBLIC_KEY, ROLES_KEY } from './auth.decorators';
 
-export const SESSION_COOKIE_NAME = 'rh_session';
-export const CSRF_COOKIE_NAME = 'rh_csrf';
+export const SESSION_COOKIE_NAME = LEGACY_SESSION_COOKIE;
+export const CSRF_COOKIE_NAME = LEGACY_CSRF_COOKIE;
 export const CSRF_HEADER_NAME = 'x-csrf-token';
 
 @Injectable()
@@ -32,7 +39,12 @@ export class SessionAuthGuard implements CanActivate {
     if (isPublic) return true;
 
     const req = context.switchToHttp().getRequest<Request & { user?: AuthenticatedUser }>();
-    const rawToken = req.cookies?.[SESSION_COOKIE_NAME] as string | undefined;
+    const sessionCookie = selectPortalSession(
+      req.path ?? '',
+      req.headers?.[SESSION_PORTAL_HEADER],
+      req.cookies ?? {},
+    );
+    const rawToken = sessionCookie.sessionToken;
     if (!rawToken) {
       throw new UnauthorizedException('Authentication required');
     }
@@ -55,6 +67,9 @@ export class SessionAuthGuard implements CanActivate {
     }
     if (session.user.status !== 'ACTIVE') {
       throw new ForbiddenException('Account is not active');
+    }
+    if (sessionCookie.portal && sessionPortalForRole(session.user.role) !== sessionCookie.portal) {
+      throw new UnauthorizedException('Authentication required for this portal');
     }
 
     req.user = {
@@ -117,7 +132,9 @@ export class MfaRequiredGuard implements CanActivate {
       throw new UnauthorizedException('Authentication required');
     }
     if ((req.user.role === 'ADMIN' || req.user.role === 'SUPPORT') && !req.user.mfaEnabled) {
-      throw new ForbiddenException('Multi-factor authentication must be enabled for staff accounts');
+      throw new ForbiddenException(
+        'Multi-factor authentication must be enabled for staff accounts',
+      );
     }
     return true;
   }
@@ -134,7 +151,11 @@ export class CsrfGuard implements CanActivate {
       return true;
     }
 
-    const cookieToken = req.cookies?.[CSRF_COOKIE_NAME] as string | undefined;
+    const cookieToken = selectPortalSession(
+      req.path ?? '',
+      req.headers?.[SESSION_PORTAL_HEADER],
+      req.cookies ?? {},
+    ).csrfToken;
     const headerToken = req.headers[CSRF_HEADER_NAME] as string | undefined;
     if (!cookieToken || !headerToken || !this.crypto.safeEqual(cookieToken, headerToken)) {
       throw new ForbiddenException('Invalid CSRF token');

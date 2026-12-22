@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { createPortalFetch, portalCsrfToken } from '@remotehaya/shared';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Badge, Button, Card, Input, buttonVariants } from '@remotehaya/ui';
@@ -28,10 +29,10 @@ import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
+const apiFetch = createPortalFetch('professional');
 
 function getCsrf(): string {
-  const m = document.cookie.match(/(?:^|; )rh_csrf=([^;]+)/);
-  return m?.[1] ? decodeURIComponent(m[1]) : '';
+  return portalCsrfToken(document.cookie, 'professional');
 }
 
 interface ProProfileResponse {
@@ -147,15 +148,15 @@ export default function ProDashboardPage() {
 
   const loadAll = React.useCallback(async () => {
     try {
-      const meRes = await fetch(`${API_URL}/api/v1/auth/me`, { credentials: 'include' });
+      const meRes = await apiFetch(`${API_URL}/api/v1/auth/me`, { credentials: 'include' });
       if (!meRes.ok) return;
       const user = (await meRes.json()) as { email: string };
       setEmail(user.email);
 
       const [pRes, cRes, mRes] = await Promise.all([
-        fetch(`${API_URL}/api/v1/pro/profile`, { credentials: 'include' }),
-        fetch(`${API_URL}/api/v1/support/cases`, { credentials: 'include' }),
-        fetch(`${API_URL}/api/v1/pro/membership`, { credentials: 'include' }),
+        apiFetch(`${API_URL}/api/v1/pro/profile`, { credentials: 'include' }),
+        apiFetch(`${API_URL}/api/v1/support/cases`, { credentials: 'include' }),
+        apiFetch(`${API_URL}/api/v1/pro/membership`, { credentials: 'include' }),
       ]);
       if (pRes.ok) {
         const p = (await pRes.json()) as ProProfileResponse;
@@ -189,7 +190,7 @@ export default function ProDashboardPage() {
   }, [loading, email, profile]);
 
   async function apiCall(path: string, method: string, body?: unknown, successMsg?: string) {
-    const res = await fetch(`${API_URL}${path}`, {
+    const res = await apiFetch(`${API_URL}${path}`, {
       method,
       credentials: 'include',
       headers: { 'Content-Type': 'application/json', 'x-csrf-token': getCsrf() },
@@ -205,7 +206,7 @@ export default function ProDashboardPage() {
   }
 
   async function signOut() {
-    await fetch(`${API_URL}/api/v1/auth/sign-out`, {
+    await apiFetch(`${API_URL}/api/v1/auth/sign-out`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'x-csrf-token': getCsrf() },
@@ -215,7 +216,7 @@ export default function ProDashboardPage() {
 
   async function saveProfile(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch(`${API_URL}/api/v1/pro/profile`, {
+    const res = await apiFetch(`${API_URL}/api/v1/pro/profile`, {
       method: 'PATCH',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json', 'x-csrf-token': getCsrf() },

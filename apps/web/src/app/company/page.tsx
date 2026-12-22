@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { createPortalFetch, portalCsrfToken } from '@remotehaya/shared';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { LAUNCH_CATEGORIES } from '@remotehaya/shared';
@@ -27,10 +28,10 @@ import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
+const apiFetch = createPortalFetch('employer');
 
 function getCsrf(): string {
-  const m = document.cookie.match(/(?:^|; )rh_csrf=([^;]+)/);
-  return m?.[1] ? decodeURIComponent(m[1]) : '';
+  return portalCsrfToken(document.cookie, 'employer');
 }
 
 interface TalentItem {
@@ -164,7 +165,7 @@ export default function CompanyDashboardPage() {
 
   const loadAll = React.useCallback(async () => {
     try {
-      const meRes = await fetch(`${API_URL}/api/v1/auth/me`, { credentials: 'include' });
+      const meRes = await apiFetch(`${API_URL}/api/v1/auth/me`, { credentials: 'include' });
       if (!meRes.ok) {
         setLoading(false);
         return;
@@ -173,9 +174,9 @@ export default function CompanyDashboardPage() {
       setEmail(user.email);
 
       const [ovRes, talRes, caseRes] = await Promise.all([
-        fetch(`${API_URL}/api/v1/company/overview`, { credentials: 'include' }),
-        fetch(`${API_URL}/api/v1/talent?limit=24`),
-        fetch(`${API_URL}/api/v1/support/cases`, { credentials: 'include' }),
+        apiFetch(`${API_URL}/api/v1/company/overview`, { credentials: 'include' }),
+        apiFetch(`${API_URL}/api/v1/talent?limit=24`),
+        apiFetch(`${API_URL}/api/v1/support/cases`, { credentials: 'include' }),
       ]);
 
       if (ovRes.ok) {
@@ -183,10 +184,10 @@ export default function CompanyDashboardPage() {
         setOverview(ov);
         if (ov.status === 'VERIFIED') {
           const [slRes, ivRes, plRes, hRes] = await Promise.all([
-            fetch(`${API_URL}/api/v1/company/shortlists`, { credentials: 'include' }),
-            fetch(`${API_URL}/api/v1/company/interviews`, { credentials: 'include' }),
-            fetch(`${API_URL}/api/v1/company/pipeline`, { credentials: 'include' }),
-            fetch(`${API_URL}/api/v1/company/hires`, { credentials: 'include' }),
+            apiFetch(`${API_URL}/api/v1/company/shortlists`, { credentials: 'include' }),
+            apiFetch(`${API_URL}/api/v1/company/interviews`, { credentials: 'include' }),
+            apiFetch(`${API_URL}/api/v1/company/pipeline`, { credentials: 'include' }),
+            apiFetch(`${API_URL}/api/v1/company/hires`, { credentials: 'include' }),
           ]);
           if (slRes.ok) setShortlists((await slRes.json()) as Shortlist[]);
           if (ivRes.ok) setInterviews((await ivRes.json()) as InterviewRow[]);
@@ -215,7 +216,7 @@ export default function CompanyDashboardPage() {
   }, [loading, email, overview]);
 
   async function signOut() {
-    await fetch(`${API_URL}/api/v1/auth/sign-out`, {
+    await apiFetch(`${API_URL}/api/v1/auth/sign-out`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'x-csrf-token': getCsrf() },
@@ -240,7 +241,7 @@ export default function CompanyDashboardPage() {
       if (searchCategory) qs.set('category', searchCategory);
       if (searchAvailability) qs.set('availability', searchAvailability);
       if (searchTimezone.trim()) qs.set('timezone', searchTimezone.trim());
-      const res = await fetch(`${API_URL}/api/v1/talent?${qs.toString()}`);
+      const res = await apiFetch(`${API_URL}/api/v1/talent?${qs.toString()}`);
       if (res.ok) {
         const td = (await res.json()) as { items: TalentItem[] };
         setTalent(td.items);
@@ -252,7 +253,7 @@ export default function CompanyDashboardPage() {
   async function createShortlist(e: React.FormEvent) {
     e.preventDefault();
     if (!newShortlistName.trim()) return;
-    const res = await fetch(`${API_URL}/api/v1/company/shortlists`, {
+    const res = await apiFetch(`${API_URL}/api/v1/company/shortlists`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json', 'x-csrf-token': getCsrf() },
@@ -272,7 +273,7 @@ export default function CompanyDashboardPage() {
     }
     let targetId = shortlists[0]?.id;
     if (!targetId) {
-      const createRes = await fetch(`${API_URL}/api/v1/company/shortlists`, {
+      const createRes = await apiFetch(`${API_URL}/api/v1/company/shortlists`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', 'x-csrf-token': getCsrf() },
@@ -284,7 +285,7 @@ export default function CompanyDashboardPage() {
       }
     }
     if (!targetId) return;
-    const res = await fetch(`${API_URL}/api/v1/company/shortlists/${targetId}/items`, {
+    const res = await apiFetch(`${API_URL}/api/v1/company/shortlists/${targetId}/items`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json', 'x-csrf-token': getCsrf() },
@@ -297,7 +298,7 @@ export default function CompanyDashboardPage() {
   }
 
   async function removeFromShortlist(shortlistId: string, profileId: string) {
-    const res = await fetch(`${API_URL}/api/v1/company/shortlists/${shortlistId}/items/${profileId}`, {
+    const res = await apiFetch(`${API_URL}/api/v1/company/shortlists/${shortlistId}/items/${profileId}`, {
       method: 'DELETE',
       credentials: 'include',
       headers: { 'x-csrf-token': getCsrf() },
@@ -311,7 +312,7 @@ export default function CompanyDashboardPage() {
   async function submitInterviewRequest(e: React.FormEvent) {
     e.preventDefault();
     if (!interviewTarget) return;
-    const res = await fetch(`${API_URL}/api/v1/interviews`, {
+    const res = await apiFetch(`${API_URL}/api/v1/interviews`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json', 'x-csrf-token': getCsrf() },
@@ -336,7 +337,7 @@ export default function CompanyDashboardPage() {
   }
 
   async function updateInterviewStatus(id: string, status: string) {
-    const res = await fetch(`${API_URL}/api/v1/interviews/${id}/status`, {
+    const res = await apiFetch(`${API_URL}/api/v1/interviews/${id}/status`, {
       method: 'PATCH',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json', 'x-csrf-token': getCsrf() },
@@ -349,7 +350,7 @@ export default function CompanyDashboardPage() {
   }
 
   async function updatePipelineStage(profileId: string, stage: string) {
-    const res = await fetch(`${API_URL}/api/v1/company/pipeline`, {
+    const res = await apiFetch(`${API_URL}/api/v1/company/pipeline`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json', 'x-csrf-token': getCsrf() },
@@ -366,7 +367,7 @@ export default function CompanyDashboardPage() {
   async function submitHire(e: React.FormEvent) {
     e.preventDefault();
     if (!hireForm.profileId || !hireForm.roleTitle) return;
-    const res = await fetch(`${API_URL}/api/v1/company/hires`, {
+    const res = await apiFetch(`${API_URL}/api/v1/company/hires`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json', 'x-csrf-token': getCsrf() },
@@ -382,7 +383,7 @@ export default function CompanyDashboardPage() {
 
   async function submitSupportCase(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch(`${API_URL}/api/v1/support/cases`, {
+    const res = await apiFetch(`${API_URL}/api/v1/support/cases`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json', 'x-csrf-token': getCsrf() },
